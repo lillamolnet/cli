@@ -1,0 +1,10 @@
+{
+  "errors": [
+    {
+      "status": "409",
+      "code": "bucket_not_ready",
+      "title": "Conflict",
+      "detail": "The bucket is being created or deleted, or could not be created"
+    }
+  ]
+}

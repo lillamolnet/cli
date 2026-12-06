@@ -1,0 +1,16 @@
+{
+  "errors": [
+    {
+      "status": "409",
+      "code": "env_vars_exist",
+      "title": "Conflict",
+      "detail": "The app already has some of the variables, with other values. Nothing was changed. Set overwrite to true to replace them",
+      "meta": {
+        "keys": [
+          "AWS_REGION",
+          "AWS_SECRET_ACCESS_KEY"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "errors": [
+    {
+      "status": "409",
+      "code": "bucket_connected",
+      "title": "Conflict",
+      "detail": "Disconnect the bucket's apps before you delete it",
+      "meta": {
+        "apps": [
+          {
+            "id": "fdf37127-5906-4c4c-9005-4da8cf355adb",
+            "name": "Bakery",
+            "subdomain": "bakery"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -27,8 +27,8 @@ const (
 	exitAlreadyBuilding = 10
 	// check
 	exitCheckFailed = 11
-	// apps create, env set: the API refused because of a conflict, such as a
-	// taken subdomain
+	// apps create, env set, buckets: the API refused because of a conflict, such
+	// as a taken subdomain
 	exitConflict = 12
 )
 
@@ -150,7 +150,7 @@ func newRootCommand(opts *options) *cobra.Command {
 		{"builds", "Builds and logs:", []*cobra.Command{
 			newBuildsCommand(opts), newBuildLogsCommand(opts), newLogsCommand(opts),
 		}},
-		{"config", "Configuration:", []*cobra.Command{newEnvCommand(opts)}},
+		{"config", "Configuration and storage:", []*cobra.Command{newEnvCommand(opts), newBucketsCommand(opts)}},
 		{"account", "Account:", []*cobra.Command{
 			newLoginCommand(opts), newLogoutCommand(opts), newWhoamiCommand(opts), newVersionCommand(opts),
 		}},
@@ -179,6 +179,7 @@ func newRootCommand(opts *options) *cobra.Command {
 		Long:  exitCodeHelp,
 	})
 
+	explainBucketArg(root)
 	explainAppArg(root)
 	return root
 }
@@ -220,11 +221,13 @@ const exitCodeHelp = "Exit codes:\n" +
 	"  6   the API could not be reached\n" +
 	"  7   deploy --wait: the build failed\n" +
 	"  8   deploy --wait: the deploy failed\n" +
-	"  9   deploy --wait: gave up after --timeout. The build goes on\n" +
+	"  9   deploy --wait and buckets create --wait: gave up after --timeout. The\n" +
+	"      work goes on\n" +
 	"  10  deploy: a build is already queued or running, so none was started\n" +
 	"  11  check: a check failed\n" +
 	"  12  apps create: the subdomain is taken. env set: a secret variable cannot\n" +
-	"      become plain"
+	"      become plain. buckets: the app already has the variables, the bucket is\n" +
+	"      connected or not ready, or it already has a key of your own"
 
 // appArgHelp says what <app> is. Every command that takes one gets it, so
 // that the explanation is the same everywhere.

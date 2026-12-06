@@ -14,6 +14,7 @@ Workflow:
   lillamolnet deploy <app> --wait      build and deploy, and wait for the result
   lillamolnet build-logs <build>       the log of a build, for a failed one
   lillamolnet logs <app> --since 15m   the app's own logs
+  lillamolnet buckets --json           the buckets, for files that must be kept
 
 Logging in:
   If a command exits with 3, run lillamolnet login and ask the user to approve
@@ -27,11 +28,14 @@ Output:
   The exit code says what happened: lillamolnet help exit-codes.
 
 Scopes:
-  read        apps, status, check, builds, build-logs, env (names only)
-  deploy      deploy, stop and start, together with read
-  logs:read   logs. Also read, unless <app> is the app's id
-  env:write   env set and env unset, together with read
-  apps:write  apps create, together with read
+  read           apps, status, check, builds, build-logs, buckets, env (names
+                 only)
+  deploy         deploy, stop and start, together with read
+  logs:read      logs. Also read, unless <app> is the app's id
+  env:write      env set and env unset, together with read
+  apps:write     apps create, together with read
+  storage:write  changes to buckets, together with read. buckets connect,
+                 disconnect and rotate-key also need env:write
   Exit code 4 means the key lacks one. The user creates a new key with
   lillamolnet login.
 
@@ -54,6 +58,18 @@ New app:
   repository, and with 12 when the subdomain is taken. The error then names a
   free one for --subdomain. It never picks another subdomain by itself.
 
+Files:
+  An app's disk is replaced at every deploy. Uploads belong in a bucket:
+    lillamolnet buckets create uploads --wait --yes
+    lillamolnet buckets connect uploads <app> --yes
+    lillamolnet deploy <app> --wait
+  The app then has BUCKET_NAME, AWS_ENDPOINT_URL_S3, AWS_REGION,
+  AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY. connect exits with 12 and
+  changes nothing when the app already has one of them with another value. Ask
+  the user before you use --overwrite: the old values are gone.
+  buckets key create prints a secret. Use --rclone and send stdout to a file,
+  so that you never see it. buckets delete removes all files, without a backup.
+
 Good to know:
   - deploy --wait exits 0 when the new version is live, 7 when the build
     failed and 8 when the deploy failed. build-logs shows why.
@@ -61,7 +77,8 @@ Good to know:
     a deploy. No lines is not an error.
   - logs --limit keeps the newest lines, and says on stderr when it cut any.
     --grep is case-sensitive.
-  - Without a terminal, apps create, stop, env set and env unset need --yes.
+  - Without a terminal, apps create, stop, env set, env unset and changes to
+    buckets need --yes.
     Give a secret on stdin: printf %s "$VALUE" | lillamolnet env set <app> KEY --yes
   - Env changes take effect at the next deploy.
   - deploy --branch builds another branch. With auto deploy on, the next push

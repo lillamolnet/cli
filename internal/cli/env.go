@@ -245,7 +245,7 @@ func confirm(opts *options, yes bool, question string) error {
 		return nil
 	}
 	if !opts.interactive {
-		return usageError{errors.New("this changes the app, so it needs --yes when stdin is not a terminal")}
+		return usageError{errors.New("this makes a change, so it needs --yes when stdin is not a terminal")}
 	}
 
 	fmt.Fprintf(opts.stderr, "%s [y/N] ", question)

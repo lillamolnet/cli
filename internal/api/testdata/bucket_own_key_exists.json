@@ -1,0 +1,10 @@
+{
+  "errors": [
+    {
+      "status": "409",
+      "code": "own_key_exists",
+      "title": "Conflict",
+      "detail": "The bucket already has a key of your own. Revoke it before you create a new one"
+    }
+  ]
+}

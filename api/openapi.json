@@ -213,6 +213,131 @@
         ],
         "type": "object"
       },
+      "bucket": {
+        "additionalProperties": false,
+        "description": "A \"Resource object\" representing a bucket",
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "description": "An attributes object for a bucket",
+            "properties": {
+              "bucket_name": {
+                "description": "Field included by default.",
+                "type": "string"
+              },
+              "endpoint": {
+                "description": "Field included by default.",
+                "nullable": true,
+                "type": "string"
+              },
+              "inserted_at": {
+                "description": "Field included by default.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "name": {
+                "description": "Field included by default.",
+                "type": "string"
+              },
+              "object_count": {
+                "description": "Field included by default.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "own_key_access": {
+                "description": "Field included by default.",
+                "enum": [
+                  "read",
+                  "read_write"
+                ],
+                "nullable": true,
+                "type": "string"
+              },
+              "own_key_created_at": {
+                "description": "Field included by default.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "own_key_id": {
+                "description": "Field included by default.",
+                "nullable": true,
+                "type": "string"
+              },
+              "region": {
+                "description": "Field included by default.",
+                "nullable": true,
+                "type": "string"
+              },
+              "rotated_at": {
+                "description": "Field included by default.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "size_bytes": {
+                "description": "Field included by default.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "status": {
+                "description": "Field included by default.",
+                "enum": [
+                  "creating",
+                  "ready",
+                  "deleting",
+                  "error"
+                ],
+                "type": "string"
+              },
+              "updated_at": {
+                "description": "Field included by default.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "usage_measured_at": {
+                "description": "Field included by default.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "bucket_name",
+              "status",
+              "inserted_at",
+              "updated_at"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "links": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "relationships": {
+            "additionalProperties": false,
+            "description": "A relationships object for a bucket",
+            "properties": {},
+            "type": "object"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "type": "object"
+      },
       "build": {
         "additionalProperties": false,
         "description": "A \"Resource object\" representing a build",
@@ -1728,6 +1853,730 @@
         ]
       }
     },
+    "/api/v1/buckets": {
+      "get": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "Your buckets, newest first.",
+        "parameters": [
+          {
+            "description": "Relationship paths to include in the response",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "pattern": "^()(,())*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Limits the response fields to only those listed for each type",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "additionalProperties": true,
+              "example": {
+                "bucket": "name,bucket_name,region,endpoint,status,size_bytes,object_count,usage_measured_at,rotated_at,customer_access_key_id,customer_key_access,customer_key_created_at,inserted_at,updated_at"
+              },
+              "properties": {
+                "bucket": {
+                  "description": "Comma separated field names for bucket",
+                  "example": "name,bucket_name,region,endpoint,status,size_bytes,object_count,usage_measured_at,rotated_at,customer_access_key_id,customer_key_access,customer_key_created_at,inserted_at,updated_at",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "description": "An array of resource objects representing a bucket",
+                      "items": {
+                        "$ref": "#/components/schemas/bucket"
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "included": {
+                      "items": {
+                        "oneOf": []
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "jsonapi": {
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "links": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "bucket"
+        ]
+      },
+      "post": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "Needs the read and storage:write scopes. Create a private bucket. It is creating at first. Read it until status is ready, or error. A name that is taken or not valid is 422, and so is one bucket more than an account can have.",
+        "operationId": "create_bucket",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "attributes": {
+                        "properties": {
+                          "name": {
+                            "description": "3 to 40 lowercase letters, digits and hyphens",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "attributes"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/bucket"
+                    },
+                    "jsonapi": {
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The bucket, being created"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "bucket"
+        ]
+      }
+    },
+    "/api/v1/buckets/{id}": {
+      "delete": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "Needs the read and storage:write scopes. Delete a bucket and all of its files. This cannot be undone. It is deleting until it is gone, and reading it is then 404. While apps are connected the answer is 409 bucket_connected, with them in errors[0].meta.apps.",
+        "operationId": "delete_bucket",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/bucket"
+                    },
+                    "jsonapi": {
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The bucket, being deleted"
+          },
+          "204": {
+            "description": "Already gone"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "bucket"
+        ]
+      },
+      "get": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "One of your buckets. The size is measured every night.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "description": "Relationship paths to include in the response",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "pattern": "^()(,())*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Limits the response fields to only those listed for each type",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "additionalProperties": true,
+              "example": {
+                "bucket": "name,bucket_name,region,endpoint,status,size_bytes,object_count,usage_measured_at,rotated_at,customer_access_key_id,customer_key_access,customer_key_created_at,inserted_at,updated_at"
+              },
+              "properties": {
+                "bucket": {
+                  "description": "Comma separated field names for bucket",
+                  "example": "name,bucket_name,region,endpoint,status,size_bytes,object_count,usage_measured_at,rotated_at,customer_access_key_id,customer_key_access,customer_key_created_at,inserted_at,updated_at",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/bucket"
+                    },
+                    "included": {
+                      "items": {
+                        "oneOf": []
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "jsonapi": {
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "links": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "bucket"
+        ]
+      }
+    },
+    "/api/v1/buckets/{id}/apps/{app_id}": {
+      "delete": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "Needs the read, storage:write and env:write scopes. Remove the bucket's variables from an app. Takes effect at the next deploy.",
+        "operationId": "disconnect_bucket",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Disconnected"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "bucket"
+        ]
+      },
+      "put": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "Needs the read, storage:write and env:write scopes. Connect a bucket to an app, by setting the variables in meta.keys. Takes effect at the next deploy. When the app already has some of them with other values, nothing is changed and the answer is 409 env_vars_exist, with their names in errors[0].meta.keys. With overwrite they are replaced.",
+        "operationId": "connect_bucket",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "attributes": {
+                        "properties": {
+                          "overwrite": {
+                            "default": false,
+                            "description": "Replace variables that the app already has",
+                            "type": "boolean"
+                          }
+                        },
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "attributes"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/bucket"
+                    },
+                    "jsonapi": {
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "meta": {
+                      "properties": {
+                        "app": {
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "subdomain": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "subdomain"
+                          ],
+                          "type": "object"
+                        },
+                        "keys": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "takes_effect": {
+                          "enum": [
+                            "next_deploy"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "app",
+                        "keys",
+                        "takes_effect"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The bucket and the app"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "bucket"
+        ]
+      }
+    },
+    "/api/v1/buckets/{id}/own_key": {
+      "delete": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "Needs the read and storage:write scopes. Revoke your own key. It stops working at once. Connected apps are not affected.",
+        "operationId": "revoke_bucket_own_key",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Revoked"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "bucket"
+        ]
+      },
+      "post": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "Needs the read and storage:write scopes. Create a key of your own, to reach the files with rclone or another S3 tool. It only works for this bucket, and is read only unless access is read_write. The secret is only in this answer. A bucket has at most one, so a second is 409 own_key_exists.",
+        "operationId": "create_bucket_own_key",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "attributes": {
+                        "properties": {
+                          "access": {
+                            "default": "read",
+                            "enum": [
+                              "read",
+                              "read_write"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "attributes"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/bucket"
+                    },
+                    "jsonapi": {
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "meta": {
+                      "properties": {
+                        "access_key_id": {
+                          "type": "string"
+                        },
+                        "secret_access_key": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "access_key_id",
+                        "secret_access_key"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The bucket, and the key, given once"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "bucket"
+        ]
+      }
+    },
+    "/api/v1/buckets/{id}/rotate_key": {
+      "post": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "Needs the read, storage:write and env:write scopes. Replace the key that connected apps use. The old one stops working at once, so deploy the apps in meta.updated_apps. The key itself is never in the API.",
+        "operationId": "rotate_bucket_key",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/bucket"
+                    },
+                    "jsonapi": {
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "meta": {
+                      "properties": {
+                        "takes_effect": {
+                          "enum": [
+                            "next_deploy"
+                          ],
+                          "type": "string"
+                        },
+                        "updated_apps": {
+                          "items": {
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "subdomain": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "subdomain"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "takes_effect",
+                        "updated_apps"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The bucket, and the apps that got the new key"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "bucket"
+        ]
+      }
+    },
     "/api/v1/builds/{id}": {
       "get": {
         "callbacks": {},
@@ -2237,7 +3086,8 @@
                                   "deploy",
                                   "env:write",
                                   "logs:read",
-                                  "apps:write"
+                                  "apps:write",
+                                  "storage:write"
                                 ],
                                 "type": "string"
                               },

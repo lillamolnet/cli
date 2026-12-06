@@ -1,0 +1,32 @@
+{
+  "data": {
+    "type": "bucket",
+    "id": "7b0c3a52-0000-4000-8000-000000000001",
+    "attributes": {
+      "name": "uploads",
+      "bucket_name": "lm-uploads-0a1b2c3d",
+      "status": "ready",
+      "region": "fr-par",
+      "endpoint": "https://s3.fr-par.scw.cloud",
+      "size_bytes": 1572864,
+      "object_count": 12,
+      "usage_measured_at": "2026-12-07T03:00:04Z",
+      "rotated_at": null,
+      "own_key_id": "SCWOWNKEY00000000000",
+      "own_key_access": "read",
+      "own_key_created_at": "2026-12-06T16:20:00Z",
+      "inserted_at": "2026-12-06T12:00:00Z",
+      "updated_at": "2026-12-07T03:00:04Z"
+    },
+    "relationships": {},
+    "links": {},
+    "meta": {}
+  },
+  "meta": {
+    "access_key_id": "SCWOWNKEY00000000000",
+    "secret_access_key": "own-s3cret"
+  },
+  "jsonapi": {
+    "version": "1.0"
+  }
+}

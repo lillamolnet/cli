@@ -54,6 +54,14 @@ it: `my-blog` for `https://my-blog.lillamolnet.se`. Its id or name works too.
 | `lillamolnet env <app>` | Lists an app's environment variables by key. The values are never shown |
 | `lillamolnet env set <app> KEY=VALUE` | Sets a variable, or rotates a secret one. The value can also come on stdin. Takes effect at the next deploy |
 | `lillamolnet env unset <app> KEY` | Removes a variable. Takes effect at the next deploy |
+| `lillamolnet buckets` | Lists your buckets, private S3-compatible storage for files, newest first |
+| `lillamolnet buckets create <name>` | Creates a bucket. `--wait` waits until it is ready, for at most `--timeout` (default 2m) |
+| `lillamolnet buckets connect <bucket> <app>` | Gives the app the variables S3 clients read. If the app already has some with other values, nothing is changed unless you give `--overwrite`. Takes effect at the next deploy |
+| `lillamolnet buckets disconnect <bucket> <app>` | Removes those variables from the app. Takes effect at the next deploy |
+| `lillamolnet buckets rotate-key <bucket>` | Replaces the key that connected apps use. The old one stops working at once, so deploy the apps |
+| `lillamolnet buckets key create <bucket>` | Creates a key of your own, for rclone and other S3 tools. Read only unless you give `--write`. `--rclone` prints a section for `rclone.conf` |
+| `lillamolnet buckets key revoke <bucket>` | Revokes your own key. Connected apps are not affected |
+| `lillamolnet buckets delete <bucket>` | Deletes a bucket and all of its files, at once. This cannot be undone |
 | `lillamolnet stop <app>` | Stops an app without removing it |
 | `lillamolnet start <app>` | Starts a stopped app |
 
@@ -84,7 +92,9 @@ shells, logs and transcripts.
 A key has scopes. `deploy`, `stop` and `start` need `read` and `deploy`. `logs` needs `logs:read`,
 since logs may contain personal data, and also `read` unless you give the
 app's id. `env set` and `env unset` need `read` and `env:write`. `apps create` needs `read`
-and `apps:write`. `read` is enough for the other commands.
+and `apps:write`. Changes to buckets need `read` and `storage:write`, and `buckets connect`,
+`disconnect` and `rotate-key` also `env:write`. `read` is enough for the other commands.
+A key from before `storage:write` existed does not have it. Run `lillamolnet login` again.
 
 ## Output
 
@@ -111,12 +121,20 @@ and when there were no lines at all. New lines can take up to a minute to show
 up, for example right after a deploy.
 
 The CLI never asks interactive questions when stdin is not a terminal.
-`apps create`, `env set`, `env unset` and `stop` ask before changing anything
-when stdin is a terminal, and need `--yes` when it is not. Give a secret on stdin rather than as an
+`apps create`, `env set`, `env unset`, `stop` and the commands that change a
+bucket ask before changing anything when stdin is a terminal, and need `--yes`
+when it is not. Give a secret on stdin rather than as an
 argument, so that it does not end up in the shell's history:
 
 ```sh
 printf %s "$DATABASE_URL" | lillamolnet env set myapp DATABASE_URL --yes
+```
+
+`buckets key create` is the only command that prints a secret. With `--rclone` it
+can go straight to the file:
+
+```sh
+lillamolnet buckets key create uploads --rclone --yes >> ~/.config/rclone/rclone.conf
 ```
 
 ### JSON formats
@@ -281,6 +299,42 @@ it is being deployed, does not stop the wait.
 "takes_effect"}`, where `result` is `created`, `updated`, `rotated` or `removed`
 and `takes_effect` is `next_deploy`.
 
+`buckets --json` is an array of buckets, newest first, and
+`buckets create --json` one of them. `status` is `creating`, `ready`, `deleting`
+or `error`. `region` and `endpoint` are `null` until the bucket is ready. The size
+and the number of objects are measured every night, at `usage_measured_at`.
+`own_key` is `null` without a key of your own, and `access` is `read` or
+`read_write`.
+
+```json
+[
+  {
+    "id": "7b0c3a52-0000-4000-8000-000000000001",
+    "name": "uploads",
+    "bucket_name": "lm-uploads-0a1b2c3d",
+    "status": "ready",
+    "region": "fr-par",
+    "endpoint": "https://s3.fr-par.scw.cloud",
+    "size_bytes": 1572864,
+    "object_count": 12,
+    "usage_measured_at": "2026-12-07T03:00:04Z",
+    "key_rotated_at": null,
+    "own_key": { "access_key_id": "SCWOWNKEY00000000000", "access": "read", "created_at": "2026-12-06T16:20:00Z" },
+    "created_at": "2026-12-06T12:00:00Z",
+    "updated_at": "2026-12-07T03:00:04Z"
+  }
+]
+```
+
+`buckets connect --json` and `buckets disconnect --json` give `{"bucket", "app",
+"result", "keys", "takes_effect"}`, where `result` is `connected` or
+`disconnected` and `keys` are the variables that were set. `buckets rotate-key
+--json` gives `{"bucket", "result", "updated_apps", "takes_effect"}`, with the
+subdomains of the apps that need a deploy. `buckets delete --json` and `buckets
+key revoke --json` give `{"bucket", "result"}`, where `result` is `deleting` or
+`revoked`. `buckets key create --json` gives `{"bucket", "bucket_name", "endpoint",
+"region", "access", "access_key_id", "secret_access_key"}`, with the secret.
+
 `stop --json` and `start --json` give `{"app": ..., "result": ...}`, with the app
 in the same format as `apps --json`. `result` is `stopped`, `started`,
 `redeploying` (the container was gone, so the same build is deployed again) or
@@ -301,10 +355,10 @@ in the same format as `apps --json`. `result` is `stopped`, `started`,
 | 6 | The API could not be reached |
 | 7 | `deploy --wait`: the build failed |
 | 8 | `deploy --wait`: the deploy failed |
-| 9 | `deploy --wait`: gave up waiting after `--timeout`. The build goes on |
+| 9 | `deploy --wait` and `buckets create --wait`: gave up waiting after `--timeout`. The work goes on |
 | 10 | `deploy`: a build of the app is already queued or running, so no new one was started |
 | 11 | `check`: a check failed |
-| 12 | `apps create`: the subdomain is taken, and the error names a free one. `env set`: a secret variable cannot become plain |
+| 12 | `apps create`: the subdomain is taken, and the error names a free one. `env set`: a secret variable cannot become plain. `buckets`: the app already has the variables, the bucket is connected or not ready, or it already has a key of your own |
 
 ## Repository requirements
 
@@ -368,6 +422,7 @@ Workflow:
   lillamolnet deploy <app> --wait      build and deploy, and wait for the result
   lillamolnet build-logs <build>       the log of a build, for a failed one
   lillamolnet logs <app> --since 15m   the app's own logs
+  lillamolnet buckets --json           the buckets, for files that must be kept
 
 Logging in:
   If a command exits with 3, run lillamolnet login and ask the user to approve
@@ -381,11 +436,14 @@ Output:
   The exit code says what happened: lillamolnet help exit-codes.
 
 Scopes:
-  read        apps, status, check, builds, build-logs, env (names only)
-  deploy      deploy, stop and start, together with read
-  logs:read   logs. Also read, unless <app> is the app's id
-  env:write   env set and env unset, together with read
-  apps:write  apps create, together with read
+  read           apps, status, check, builds, build-logs, buckets, env (names
+                 only)
+  deploy         deploy, stop and start, together with read
+  logs:read      logs. Also read, unless <app> is the app's id
+  env:write      env set and env unset, together with read
+  apps:write     apps create, together with read
+  storage:write  changes to buckets, together with read. buckets connect,
+                 disconnect and rotate-key also need env:write
   Exit code 4 means the key lacks one. The user creates a new key with
   lillamolnet login.
 
@@ -408,6 +466,18 @@ New app:
   repository, and with 12 when the subdomain is taken. The error then names a
   free one for --subdomain. It never picks another subdomain by itself.
 
+Files:
+  An app's disk is replaced at every deploy. Uploads belong in a bucket:
+    lillamolnet buckets create uploads --wait --yes
+    lillamolnet buckets connect uploads <app> --yes
+    lillamolnet deploy <app> --wait
+  The app then has BUCKET_NAME, AWS_ENDPOINT_URL_S3, AWS_REGION,
+  AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY. connect exits with 12 and
+  changes nothing when the app already has one of them with another value. Ask
+  the user before you use --overwrite: the old values are gone.
+  buckets key create prints a secret. Use --rclone and send stdout to a file,
+  so that you never see it. buckets delete removes all files, without a backup.
+
 Good to know:
   - deploy --wait exits 0 when the new version is live, 7 when the build
     failed and 8 when the deploy failed. build-logs shows why.
@@ -415,7 +485,8 @@ Good to know:
     a deploy. No lines is not an error.
   - logs --limit keeps the newest lines, and says on stderr when it cut any.
     --grep is case-sensitive.
-  - Without a terminal, apps create, stop, env set and env unset need --yes.
+  - Without a terminal, apps create, stop, env set, env unset and changes to
+    buckets need --yes.
     Give a secret on stdin: printf %s "$VALUE" | lillamolnet env set <app> KEY --yes
   - Env changes take effect at the next deploy.
   - deploy --branch builds another branch. With auto deploy on, the next push

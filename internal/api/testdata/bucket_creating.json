@@ -1,0 +1,28 @@
+{
+  "data": {
+    "type": "bucket",
+    "id": "7b0c3a52-0000-4000-8000-000000000003",
+    "attributes": {
+      "name": "images",
+      "bucket_name": "lm-images-4e5f6a7b",
+      "status": "creating",
+      "region": null,
+      "endpoint": null,
+      "size_bytes": null,
+      "object_count": null,
+      "usage_measured_at": null,
+      "rotated_at": null,
+      "own_key_id": null,
+      "own_key_access": null,
+      "own_key_created_at": null,
+      "inserted_at": "2026-12-06T12:00:00Z",
+      "updated_at": "2026-12-07T03:00:04Z"
+    },
+    "relationships": {},
+    "links": {},
+    "meta": {}
+  },
+  "jsonapi": {
+    "version": "1.0"
+  }
+}
