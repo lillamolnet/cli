@@ -212,6 +212,11 @@ func newDatabasesRotatePasswordCommand(opts *options) *cobra.Command {
 			"use it need the new URL and a deploy.\n\n" +
 			secretOnStdout + "\n\n" +
 			"  lillamolnet databases rotate-password sp_p_images --yes | lillamolnet env set my-blog DATABASE_URL --yes\n\n" +
+			"An app that uses Node's pg needs uselibpqcompat=true added again, as when the\n" +
+			"database was created:\n\n" +
+			"  lillamolnet databases rotate-password sp_p_images --yes \\\n" +
+			"    | sed 's/$/\\&uselibpqcompat=true/' \\\n" +
+			"    | lillamolnet env set my-blog DATABASE_URL --yes\n\n" +
 			askHelp,
 		Args: exactlyOne("database"),
 		RunE: func(cmd *cobra.Command, args []string) error {

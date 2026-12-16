@@ -38,8 +38,14 @@ func newAppsCreateCommand(opts *options) *cobra.Command {
 			"in a browser, from https://lillamolnet.se/apps/new. When more than one of your\n" +
 			"GitHub accounts reaches the repository, choose one with --integration.\n\n" +
 			runFlagsHelp + " They can be changed later with lillamolnet apps set.\n\n" +
-			"The app is not deployed. Next: lillamolnet check --build, and\n" +
-			"lillamolnet deploy <app> --wait.\n\n" +
+			"The app is not deployed. Next, give it the variables its code reads, then check\n" +
+			"and deploy it:\n\n" +
+			"  lillamolnet env set <app> KEY=VALUE\n" +
+			"  lillamolnet databases create <name> --yes | lillamolnet env set <app> DATABASE_URL --yes\n" +
+			"  lillamolnet buckets create <name> --wait --yes && lillamolnet buckets connect <name> <app> --yes\n" +
+			"  lillamolnet check --build\n" +
+			"  lillamolnet deploy <app> --wait\n\n" +
+			"With --json the output is the app alone, so these steps are only here.\n\n" +
 			"Asks before creating, unless --yes is given. Without a terminal, --yes is\n" +
 			"required.",
 		Args: noArgs,
