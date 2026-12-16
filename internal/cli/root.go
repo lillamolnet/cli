@@ -78,6 +78,16 @@ func Execute(args []string, in Input, stdout, stderr io.Writer, getenv func(stri
 	root.SetOut(stdout)
 	root.SetErr(stderr)
 
+	// An unknown command with --help would otherwise print the main help,
+	// which hides the mistake, for example a quoted "apps create".
+	if unknown := unknownCommand(root, args); unknown != "" {
+		fmt.Fprintf(stderr, "Error: unknown command %q\nRun 'lillamolnet --help' for usage.\n", unknown)
+		if wantsJSON(opts, args) {
+			writeErrorJSON(stdout, usageError{fmt.Errorf("unknown command %q", unknown)}, exitUsage, "")
+		}
+		return exitUsage
+	}
+
 	cmd, err := root.ExecuteC()
 	if err == nil {
 		return exitOK
@@ -100,6 +110,25 @@ func Execute(args []string, in Input, stdout, stderr io.Writer, getenv func(stri
 		}
 	}
 	return code
+}
+
+// unknownCommand is the first argument that is not a command, when the
+// arguments stop at the root command. Flags are skipped.
+func unknownCommand(root *cobra.Command, args []string) string {
+	// Cobra adds help and completion when it runs, so Find knows them only
+	// after this.
+	root.InitDefaultHelpCmd()
+	root.InitDefaultCompletionCmd()
+	cmd, rest, err := root.Find(args)
+	if err != nil || cmd != root {
+		return ""
+	}
+	for _, arg := range rest {
+		if !strings.HasPrefix(arg, "-") {
+			return arg
+		}
+	}
+	return ""
 }
 
 func newRootCommand(opts *options) *cobra.Command {

@@ -127,8 +127,8 @@ func newDatabasesCreateCommand(opts *options) *cobra.Command {
 			"digits and underscores, and without a name it is random. It takes a few seconds.\n\n" +
 			secretOnStdout + "\n\n" +
 			"  lillamolnet databases create images --yes | lillamolnet env set my-blog DATABASE_URL --yes\n\n" +
-			"The URL ends in ?sslmode=require. Node's pg needs uselibpqcompat=true as well,\n" +
-			"in code or in the URL. See the docs.\n\n" + askHelp,
+			"The URL ends in ?sslmode=require, with a self-signed certificate. Node's pg needs\n" +
+			"uselibpqcompat=true added to it in code: lillamolnet help agents shows how.\n\n" + askHelp,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) > 1 {
 				return usageError{fmt.Errorf("%s takes at most one name, got %d arguments", cmd.CommandPath(), len(args))}

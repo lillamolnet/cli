@@ -121,9 +121,13 @@ func newAppsCreateCommand(opts *options) *cobra.Command {
 			}
 			_, err = fmt.Fprintf(opts.stdout, "Created %s from %s: %s\n"+
 				"It is not deployed yet. Next:\n"+
+				"  Give it the variables its code reads, such as DATABASE_URL:\n"+
+				"    lillamolnet env set %s KEY=VALUE\n"+
+				"    lillamolnet databases create <name> --yes | lillamolnet env set %s DATABASE_URL --yes\n"+
+				"    lillamolnet buckets create <name> --wait --yes && lillamolnet buckets connect <name> %s --yes\n"+
 				"  lillamolnet check --build\n"+
 				"  lillamolnet deploy %s --wait\n",
-				app.Subdomain, repo.FullName, app.URL, app.Subdomain)
+				app.Subdomain, repo.FullName, app.URL, app.Subdomain, app.Subdomain, app.Subdomain, app.Subdomain)
 			return err
 		},
 	}

@@ -87,7 +87,17 @@ func newEnvCommand(opts *options) *cobra.Command {
 		},
 	}
 
-	cmd.AddCommand(newEnvSetCommand(opts), newEnvUnsetCommand(opts))
+	// env list <app> does the same as env <app>, since the help says List.
+	list := &cobra.Command{
+		Use:         "list <app>",
+		Annotations: cmd.Annotations,
+		Short:       "List an app's environment variables, as lillamolnet env <app>",
+		Example:     "  lillamolnet env list my-blog",
+		Args:        exactlyOne("app"),
+		RunE:        cmd.RunE,
+	}
+
+	cmd.AddCommand(list, newEnvSetCommand(opts), newEnvUnsetCommand(opts))
 	return cmd
 }
 
@@ -106,6 +116,9 @@ func newEnvSetCommand(opts *options) *cobra.Command {
 			"Give the value as KEY=VALUE, or only KEY and the value on stdin, so that it does\n" +
 			"not end up in the shell's history:\n\n" +
 			"  printf %s \"$DATABASE_URL\" | lillamolnet env set myapp DATABASE_URL --yes\n\n" +
+			"A new variable is only set when the app runs, unless --scope build or both is\n" +
+			"given, for example for a variable that a frontend build bakes in. An existing\n" +
+			"one keeps its scope.\n\n" +
 			"New variables are secret unless --plain is given. A secret variable cannot\n" +
 			"become plain. Asks before changing anything, unless --yes is given. Without a\n" +
 			"terminal, --yes is required.",
@@ -158,6 +171,19 @@ func newEnvSetCommand(opts *options) *cobra.Command {
 				return err
 			}
 
+			// A new variable gets runtime, unless --scope says otherwise. Most
+			// variables are only read when the app runs, and a secret in the
+			// build can end up in the image. An existing one keeps its scope.
+			if scope == "" {
+				existing, err := client.EnvVars(cmd.Context(), app.ID)
+				if err != nil {
+					return err
+				}
+				if !hasEnvKey(existing, key) {
+					scope = "runtime"
+				}
+			}
+
 			set := api.SetEnvVar{Value: value, Scope: scope}
 			if plain {
 				secret := false
@@ -184,7 +210,7 @@ func newEnvSetCommand(opts *options) *cobra.Command {
 		},
 	}
 
-	cmd.Flags().StringVar(&scope, "scope", "", "build, runtime or both. A new variable gets both")
+	cmd.Flags().StringVar(&scope, "scope", "", "build, runtime or both. A new variable gets runtime, an existing one keeps its scope")
 	cmd.Flags().BoolVar(&plain, "plain", false, "make a new variable plain rather than secret")
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "do not ask before changing")
 	return cmd
@@ -277,4 +303,13 @@ func capitalize(s string) string {
 		return s
 	}
 	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+func hasEnvKey(vars []api.EnvVar, key string) bool {
+	for _, v := range vars {
+		if v.Key == key {
+			return true
+		}
+	}
+	return false
 }

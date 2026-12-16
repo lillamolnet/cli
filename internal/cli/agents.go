@@ -69,6 +69,14 @@ Database:
   create prints the connection URL alone on stdout, once. It cannot be shown
   again. An account has at most 3 databases, and create exits with 12 at the
   limit. databases delete removes everything in it, without a backup.
+  The URL ends in ?sslmode=require: encrypted, with a self-signed certificate.
+  Node's pg treats require as verify-full and refuses it. Add
+  uselibpqcompat=true to the URL in the app's code, not in DATABASE_URL:
+  psql and other libpq clients refuse a URL with a parameter they don't know.
+    const url = new URL(process.env.DATABASE_URL)
+    if (url.searchParams.has("sslmode")) url.searchParams.set("uselibpqcompat", "true")
+  Ecto ignores sslmode: set ssl: [verify: :verify_none] when the URL has
+  sslmode=require. Most other clients read sslmode and need nothing.
 
 Files:
   An app's disk is replaced at every deploy. Uploads belong in a bucket:
