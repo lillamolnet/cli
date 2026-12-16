@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -53,7 +54,8 @@ const (
 	databaseNamePrefix = "sp_p_"
 
 	databaseArgHelp = "<database> is the database's name, as the first column of lillamolnet databases\n" +
-		"shows it, with or without sp_p_. Its id works too."
+		"shows it, or the name you gave create, such as storage-example for\n" +
+		"sp_p_storage_example. Its id works too."
 
 	secretOnStdout = "The connection URL is printed once, on stdout, and cannot be shown again. Pipe\n" +
 		"it to an app so that it stays out of your terminal and your shell's history:"
@@ -261,7 +263,7 @@ func resolveDatabase(ctx context.Context, client *api.Client, ref string) (api.D
 	if err != nil {
 		return api.Database{}, err
 	}
-	for _, want := range []string{ref, databaseNamePrefix + ref} {
+	for _, want := range []string{ref, databaseNamePrefix + ref, databaseNamePrefix + databaseName(ref)} {
 		for _, db := range databases {
 			if db.Name == want {
 				return db, nil
@@ -274,6 +276,20 @@ func resolveDatabase(ctx context.Context, client *api.Client, ref string) (api.D
 		}
 	}
 	return api.Database{}, notFoundError{fmt.Sprintf("no database %q. Run 'lillamolnet databases' to list your databases", ref)}
+}
+
+var notIdentifier = regexp.MustCompile(`[^a-z0-9_]+`)
+
+// databaseName is the name as the platform makes it from what create was
+// given: lowercase, and runs of other characters than a-z, 0-9 and _ as one
+// _. storage-example becomes sp_p_storage_example.
+func databaseName(name string) string {
+	name = notIdentifier.ReplaceAllString(strings.ToLower(name), "_")
+	name = strings.Trim(name, "_")
+	if len(name) > 40 {
+		name = name[:40]
+	}
+	return name
 }
 
 // databaseError explains why the API refused a change, and what to do.

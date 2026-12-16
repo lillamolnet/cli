@@ -163,3 +163,22 @@ func TestDatabasesForbiddenNamesTheScope(t *testing.T) {
 		t.Errorf("exit code = %d, stderr %q", code, stderr)
 	}
 }
+
+// The name given to create works, as the platform makes it.
+func TestDatabaseName(t *testing.T) {
+	for in, want := range map[string]string{
+		"storage-example": "storage_example",
+		"Images":          "images",
+		"my  shop!":       "my_shop",
+		"-x-":             "x",
+	} {
+		if got := databaseName(in); got != want {
+			t.Errorf("databaseName(%q) = %q, want %q", in, got, want)
+		}
+	}
+
+	s := newDatabaseServer(t, answer{204, ""})
+	if code, _, stderr := runWithAPI(t, s.url, "databases", "delete", "Images", "--yes"); code != exitOK {
+		t.Errorf("exit code = %d, stderr %q", code, stderr)
+	}
+}

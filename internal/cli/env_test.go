@@ -145,6 +145,24 @@ func TestEnvSetFromStdin(t *testing.T) {
 	}
 }
 
+// A command before | that fails leaves stdin empty. That must not wipe the
+// variable.
+func TestEnvSetRefusesEmptyStdin(t *testing.T) {
+	s := newEnvServer(t, 200, "env_rotated.json", 204)
+
+	for _, stdin := range []string{"", "\n"} {
+		code, _, stderr := runWithInput(t, s.url, stdin, false, "env", "set", "bakery", "DATABASE_URL", "--yes")
+		if code != exitUsage || !strings.Contains(stderr, "nothing on stdin") {
+			t.Errorf("stdin %q: exit code = %d, stderr %q", stdin, code, stderr)
+		}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.bodies) != 0 {
+		t.Errorf("sent %v", s.bodies)
+	}
+}
+
 func TestEnvSetPlain(t *testing.T) {
 	s := newEnvServer(t, 201, "env_created.json", 204)
 

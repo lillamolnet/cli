@@ -136,6 +136,13 @@ func newEnvSetCommand(opts *options) *cobra.Command {
 					return usageError{fmt.Errorf("the value on stdin is larger than %d KB", maxEnvValue>>10)}
 				}
 				value = strings.TrimSuffix(string(read), "\n")
+				// An empty stdin is almost always a command before | that failed,
+				// such as databases create. Setting the empty value would wipe
+				// the variable.
+				if value == "" {
+					return usageError{fmt.Errorf("nothing on stdin, so %s was not changed. "+
+						"If the command before | failed, see its error", key)}
+				}
 			}
 
 			client, err := opts.client()
