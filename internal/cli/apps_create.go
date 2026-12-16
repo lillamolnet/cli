@@ -19,11 +19,13 @@ const autoDeployDefault = "default branch"
 func newAppsCreateCommand(opts *options) *cobra.Command {
 	var repoFlag, name, subdomain, description, autoDeploy, integration string
 	var yes bool
+	var run runFlags
 
 	cmd := &cobra.Command{
 		Use: "create",
 		Example: "  lillamolnet apps create --yes\n" +
-			"  lillamolnet apps create --repo ada/blog --subdomain ada-blog --auto-deploy --yes",
+			"  lillamolnet apps create --repo ada/blog --subdomain ada-blog --auto-deploy --yes\n" +
+			"  lillamolnet apps create --repo ada/shop --health-check-path /health --yes",
 		Annotations: map[string]string{scopeAnnotation: "read,apps:write"},
 		Short:       "Create an app from a GitHub repository",
 		Long: "Create an app from a GitHub repository. Without --repo, the repository is the\n" +
@@ -35,12 +37,17 @@ func newAppsCreateCommand(opts *options) *cobra.Command {
 			"The Lilla Molnet GitHub app must be installed on the repository. That is done\n" +
 			"in a browser, from https://lillamolnet.se/apps/new. When more than one of your\n" +
 			"GitHub accounts reaches the repository, choose one with --integration.\n\n" +
+			runFlagsHelp + " They can be changed later with lillamolnet apps set.\n\n" +
 			"The app is not deployed. Next: lillamolnet check --build, and\n" +
 			"lillamolnet deploy <app> --wait.\n\n" +
 			"Asks before creating, unless --yes is given. Without a terminal, --yes is\n" +
 			"required.",
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			settings, err := run.change(cmd.Flags())
+			if err != nil {
+				return err
+			}
 			fullName := repoFlag
 			if fullName == "" {
 				remote := readRepo(cmd.Context()).remote
@@ -99,6 +106,16 @@ func newAppsCreateCommand(opts *options) *cobra.Command {
 				return createError(err, subdomain)
 			}
 
+			// The API creates the app without them, so they follow at once.
+			if !settings.Empty() {
+				updated, err := client.UpdateAppSettings(cmd.Context(), app.ID, settings)
+				if err != nil {
+					return fmt.Errorf("created %s, but its settings were not changed: %w. "+
+						"Change them with lillamolnet apps set %s", app.Subdomain, settingsError(err), app.Subdomain)
+				}
+				app = updated
+			}
+
 			if opts.json {
 				return json.NewEncoder(opts.stdout).Encode(toAppJSON(app))
 			}
@@ -119,6 +136,7 @@ func newAppsCreateCommand(opts *options) *cobra.Command {
 	cmd.Flags().Lookup("auto-deploy").NoOptDefVal = autoDeployDefault
 	cmd.Flags().StringVar(&integration, "integration", "", "the GitHub integration's id, when more than one reaches the repository")
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "do not ask before creating")
+	run.register(cmd.Flags())
 	return cmd
 }
 

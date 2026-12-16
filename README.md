@@ -45,6 +45,7 @@ it: `my-blog` for `https://my-blog.lillamolnet.se`. Its id or name works too.
 | `lillamolnet whoami` | Shows the user and the API key in use, with its scopes and expiry |
 | `lillamolnet apps` | Lists your apps, newest first |
 | `lillamolnet apps create` | Creates an app from the GitHub repository you are in, or the one in `--repo owner/repo`. The platform chooses the servers. `--name` and `--subdomain` default to the repository's name, and `--auto-deploy` deploys every push to the default branch, or to `--auto-deploy=<branch>`. The app is not deployed |
+| `lillamolnet apps set <app>` | Changes an app's port (`--port`), health check (`--health-check`, `--health-check-path`, `--health-check-port`), name, description or auto deploy (`--auto-deploy[=branch]`, `--no-auto-deploy`). Only the flags you give change. Takes effect at the next deploy. `apps create` takes the same flags for the port and the health check |
 | `lillamolnet apps delete <app>` | Deletes an app. Its containers, environment variables, domains and TCP ports are removed, and the subdomain is free. This cannot be undone. Databases and buckets are kept |
 | `lillamolnet status <app>` | Shows an app with its port, health check and limits, and its latest build and latest deploy. `<app>` is the subdomain, id or name |
 | `lillamolnet check [<app>]` | Checks that the repository in the current directory can be deployed, without deploying it. Without `<app>`, the app is found from the git remote. `--build` also builds and runs the image with Docker, and `--env-file` gives it env variables |
@@ -96,7 +97,7 @@ shells, logs and transcripts.
 
 A key has scopes. `deploy`, `stop` and `start` need `read` and `deploy`. `logs` needs `logs:read`,
 since logs may contain personal data, and also `read` unless you give the
-app's id. `env set` and `env unset` need `read` and `env:write`. `apps create` and `apps delete` need `read`
+app's id. `env set` and `env unset` need `read` and `env:write`. `apps create`, `apps set` and `apps delete` need `read`
 and `apps:write`. Changes to buckets need `read` and `storage:write`, and `buckets connect`,
 `disconnect` and `rotate-key` also `env:write`. Changes to databases need `read` and
 `databases:write`. `read` is enough for the other commands. A key from before
@@ -378,6 +379,8 @@ key revoke --json` give `{"bucket", "result"}`, where `result` is `deleting` or
 `revoked`. `buckets key create --json` gives `{"bucket", "bucket_name", "endpoint",
 "region", "access", "access_key_id", "secret_access_key"}`, with the secret.
 
+`apps set --json` gives the app, in the same format as `apps --json`.
+
 `apps delete --json` gives `{"app", "result"}`, where `result` is `deleted`.
 
 `stop --json` and `start --json` give `{"app": ..., "result": ...}`, with the app
@@ -487,7 +490,7 @@ Scopes:
   deploy         deploy, stop and start, together with read
   logs:read      logs. Also read, unless <app> is the app's id
   env:write      env set and env unset, together with read
-  apps:write     apps create and apps delete, together with read
+  apps:write     apps create, apps set and apps delete, together with read
   storage:write  changes to buckets, together with read. buckets connect,
                  disconnect and rotate-key also need env:write
   databases:write  databases create, delete and rotate-password, together
@@ -507,7 +510,8 @@ New app:
   An app is made from a GitHub repository. The user first installs the Lilla
   Molnet GitHub app on the repository, in a browser, from
   https://lillamolnet.se/apps/new. Then, in the repository:
-    lillamolnet apps create --yes      the platform chooses the servers
+    lillamolnet apps create --health-check-path /health --yes
+                                       the platform chooses the servers
     lillamolnet check --build          does it build, start and pass the check
     lillamolnet deploy <app> --wait    the first deploy
   apps create exits with 5 when no GitHub account of the user reaches the

@@ -1631,6 +1631,189 @@
         "tags": [
           "app"
         ]
+      },
+      "patch": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "Change an app's settings: name, description, container port, health check and auto deploy. Needs the read and apps:write scopes. Takes effect at the next deploy.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "description": "Relationship paths to include in the response",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "pattern": "^(latest_build|latest_deploy|latest_deploy.build)(,(latest_build|latest_deploy|latest_deploy.build))*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Limits the response fields to only those listed for each type",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "additionalProperties": true,
+              "example": {
+                "app": "name,subdomain,description,repo_url,default_branch,auto_deploy_enabled,auto_deploy_branch,stopped_at,stopped_by,inserted_at,updated_at,url,container_port,health_check_path,health_check_type,health_check_port,memory_limit_mb,cpu_limit,pids_limit"
+              },
+              "properties": {
+                "app": {
+                  "description": "Comma separated field names for app",
+                  "example": "name,subdomain,description,repo_url,default_branch,auto_deploy_enabled,auto_deploy_branch,stopped_at,stopped_by,inserted_at,updated_at,url,container_port,health_check_path,health_check_type,health_check_port,memory_limit_mb,cpu_limit,pids_limit",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attributes": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "auto_deploy_branch": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "auto_deploy_enabled": {
+                            "nullable": true,
+                            "type": "boolean"
+                          },
+                          "container_port": {
+                            "nullable": true,
+                            "type": "integer"
+                          },
+                          "description": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "health_check_path": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "health_check_port": {
+                            "nullable": true,
+                            "type": "integer"
+                          },
+                          "health_check_type": {
+                            "enum": [
+                              "http",
+                              "tcp"
+                            ],
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "name": {
+                            "nullable": true,
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "relationships": {
+                        "additionalProperties": false,
+                        "properties": {},
+                        "type": "object"
+                      },
+                      "type": {
+                        "enum": [
+                          "app"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "description": "Request body for the /apps/:id operation on app resource",
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/app"
+                    },
+                    "included": {
+                      "items": {
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/build"
+                          },
+                          {
+                            "$ref": "#/components/schemas/deploy"
+                          }
+                        ]
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "jsonapi": {
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "links": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "app"
+        ]
       }
     },
     "/api/v1/apps/{id}/deploys": {

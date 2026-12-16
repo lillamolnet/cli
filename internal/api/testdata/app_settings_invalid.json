@@ -1,0 +1,14 @@
+{
+  "errors": [
+    {
+      "code": "invalid_attribute",
+      "id": "e4cb8515-65b6-40e8-b220-4d5c75287f5a",
+      "meta": {},
+      "status": "400",
+      "title": "InvalidAttribute",
+      "source": { "pointer": "/data/attributes/container_port" },
+      "detail": "must be between 1024 and 65535"
+    }
+  ],
+  "jsonapi": { "version": "1.0" }
+}

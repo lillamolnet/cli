@@ -34,7 +34,7 @@ Scopes:
   deploy         deploy, stop and start, together with read
   logs:read      logs. Also read, unless <app> is the app's id
   env:write      env set and env unset, together with read
-  apps:write     apps create and apps delete, together with read
+  apps:write     apps create, apps set and apps delete, together with read
   storage:write  changes to buckets, together with read. buckets connect,
                  disconnect and rotate-key also need env:write
   databases:write  databases create, delete and rotate-password, together
@@ -54,7 +54,8 @@ New app:
   An app is made from a GitHub repository. The user first installs the Lilla
   Molnet GitHub app on the repository, in a browser, from
   https://lillamolnet.se/apps/new. Then, in the repository:
-    lillamolnet apps create --yes      the platform chooses the servers
+    lillamolnet apps create --health-check-path /health --yes
+                                       the platform chooses the servers
     lillamolnet check --build          does it build, start and pass the check
     lillamolnet deploy <app> --wait    the first deploy
   apps create exits with 5 when no GitHub account of the user reaches the
