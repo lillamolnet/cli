@@ -1,0 +1,311 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+	"text/tabwriter"
+	"time"
+
+	"github.com/lillamolnet/cli/internal/api"
+	"github.com/spf13/cobra"
+)
+
+// databaseJSON is a database in the --json output. It is a stable contract.
+// The password is only in newDatabaseJSON.
+type databaseJSON struct {
+	ID                string     `json:"id"`
+	Name              string     `json:"name"`
+	Status            string     `json:"status"`
+	Host              string     `json:"host"`
+	Port              int        `json:"port"`
+	Username          string     `json:"username"`
+	SSLMode           string     `json:"sslmode"`
+	SizeBytes         *int64     `json:"size_bytes"`
+	SizeMeasuredAt    *time.Time `json:"size_measured_at"`
+	StorageLimitMB    int64      `json:"storage_limit_mb"`
+	PasswordRotatedAt *time.Time `json:"password_rotated_at"`
+	CreatedAt         time.Time  `json:"created_at"`
+	UpdatedAt         time.Time  `json:"updated_at"`
+}
+
+// newDatabaseJSON is the --json output of create and rotate-password, the
+// only ones with the password.
+type newDatabaseJSON struct {
+	databaseJSON
+	Password      string `json:"password"`
+	ConnectionURI string `json:"connection_uri"`
+}
+
+// databaseChangeJSON is the --json output of delete.
+type databaseChangeJSON struct {
+	Database string `json:"database"`
+	Result   string `json:"result"`
+}
+
+const (
+	databaseScopes = "read,databases:write"
+
+	// The prefix the platform gives every database name.
+	databaseNamePrefix = "sp_p_"
+
+	databaseArgHelp = "<database> is the database's name, as the first column of lillamolnet databases\n" +
+		"shows it, with or without sp_p_. Its id works too."
+
+	secretOnStdout = "The connection URL is printed once, on stdout, and cannot be shown again. Pipe\n" +
+		"it to an app so that it stays out of your terminal and your shell's history:"
+)
+
+func newDatabasesCommand(opts *options) *cobra.Command {
+	cmd := &cobra.Command{
+		Use: "databases",
+		Example: "  lillamolnet databases\n" +
+			"  lillamolnet databases create images --yes | lillamolnet env set my-blog DATABASE_URL --yes",
+		Annotations: map[string]string{scopeAnnotation: "read"},
+		Short:       "List, create and delete Postgres databases",
+		Long: "List your Postgres databases, newest first. The platform chooses the server, and\n" +
+			"apps reach it over a private network, with TLS.\n\n" +
+			"The size is measured every night. A database that reaches its limit can no\n" +
+			"longer grow.",
+		Args: noArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			client, err := opts.client()
+			if err != nil {
+				return err
+			}
+			databases, err := client.Databases(cmd.Context())
+			if err != nil {
+				return err
+			}
+
+			if opts.json {
+				out := make([]databaseJSON, 0, len(databases))
+				for _, db := range databases {
+					out = append(out, toDatabaseJSON(db))
+				}
+				return json.NewEncoder(opts.stdout).Encode(out)
+			}
+
+			if len(databases) == 0 {
+				_, err := fmt.Fprintln(opts.stdout, "No databases yet. Create one: lillamolnet databases create <name>")
+				return err
+			}
+			w := tabwriter.NewWriter(opts.stdout, 0, 0, 2, ' ', 0)
+			fmt.Fprintln(w, "NAME\tSTATUS\tSIZE\tLIMIT\tUSER\tHOST")
+			for _, db := range databases {
+				size := "-"
+				if db.SizeBytes != nil {
+					size = formatBytes(*db.SizeBytes)
+				}
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s:%d\n",
+					db.Name, db.Status, size, formatBytes(db.StorageLimitMB<<20), db.Username, db.Host, db.Port)
+			}
+			return w.Flush()
+		},
+	}
+
+	cmd.AddCommand(newDatabasesCreateCommand(opts), newDatabasesDeleteCommand(opts),
+		newDatabasesRotatePasswordCommand(opts))
+	return cmd
+}
+
+func newDatabasesCreateCommand(opts *options) *cobra.Command {
+	var yes bool
+
+	cmd := &cobra.Command{
+		Use: "create [name]",
+		Example: "  lillamolnet databases create images --yes | lillamolnet env set my-blog DATABASE_URL --yes\n" +
+			"  lillamolnet databases create images --yes --json",
+		Annotations: map[string]string{scopeAnnotation: databaseScopes},
+		Short:       "Create a Postgres database",
+		Long: "Create a Postgres database. The name gets the prefix sp_p_, in lowercase letters,\n" +
+			"digits and underscores, and without a name it is random. It takes a few seconds.\n\n" +
+			secretOnStdout + "\n\n" +
+			"  lillamolnet databases create images --yes | lillamolnet env set my-blog DATABASE_URL --yes\n\n" +
+			"The URL ends in ?sslmode=require. Node's pg needs uselibpqcompat=true as well,\n" +
+			"in code or in the URL. See the docs.\n\n" + askHelp,
+		Args: func(cmd *cobra.Command, args []string) error {
+			if len(args) > 1 {
+				return usageError{fmt.Errorf("%s takes at most one name, got %d arguments", cmd.CommandPath(), len(args))}
+			}
+			return nil
+		},
+		RunE: func(cmd *cobra.Command, args []string) error {
+			name := ""
+			if len(args) == 1 {
+				name = args[0]
+			}
+			client, err := opts.client()
+			if err != nil {
+				return err
+			}
+			question := "Create a database?"
+			if name != "" {
+				question = fmt.Sprintf("Create the database %s?", name)
+			}
+			if err := confirm(opts, yes, question); err != nil {
+				return err
+			}
+
+			fmt.Fprintln(opts.stderr, "Creating the database")
+			db, secret, err := client.CreateDatabase(cmd.Context(), name)
+			if err != nil {
+				return databaseError(err)
+			}
+			return printSecret(opts, db, secret, fmt.Sprintf("Created %s.", db.Name))
+		},
+	}
+	addYes(cmd, &yes)
+	return cmd
+}
+
+func newDatabasesDeleteCommand(opts *options) *cobra.Command {
+	var yes bool
+
+	cmd := &cobra.Command{
+		Use:         "delete <database>",
+		Example:     "  lillamolnet databases delete sp_p_images --yes",
+		Annotations: map[string]string{scopeAnnotation: databaseScopes},
+		Short:       "Delete a database and everything in it",
+		Long: "Delete a database and everything in it, at once. This cannot be undone, and\n" +
+			"there is no backup to restore from. Apps that use it stop working.\n\n" + askHelp,
+		Args: exactlyOne("database"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client, db, err := databaseFor(cmd, opts, args[0])
+			if err != nil {
+				return err
+			}
+			question := fmt.Sprintf("Delete %s and everything in it? This cannot be undone.", db.Name)
+			if err := confirm(opts, yes, question); err != nil {
+				return err
+			}
+			if err := client.DeleteDatabase(cmd.Context(), db.ID); err != nil {
+				return databaseError(err)
+			}
+
+			if opts.json {
+				return json.NewEncoder(opts.stdout).Encode(databaseChangeJSON{Database: db.Name, Result: "deleted"})
+			}
+			_, err = fmt.Fprintf(opts.stdout, "Deleted %s\n", db.Name)
+			return err
+		},
+	}
+	addYes(cmd, &yes)
+	return cmd
+}
+
+func newDatabasesRotatePasswordCommand(opts *options) *cobra.Command {
+	var yes bool
+
+	cmd := &cobra.Command{
+		Use:         "rotate-password <database>",
+		Example:     "  lillamolnet databases rotate-password sp_p_images --yes | lillamolnet env set my-blog DATABASE_URL --yes",
+		Annotations: map[string]string{scopeAnnotation: databaseScopes},
+		Short:       "Give a database a new password",
+		Long: "Give a database a new password. The old one stops working at once, so apps that\n" +
+			"use it need the new URL and a deploy.\n\n" +
+			secretOnStdout + "\n\n" +
+			"  lillamolnet databases rotate-password sp_p_images --yes | lillamolnet env set my-blog DATABASE_URL --yes\n\n" +
+			askHelp,
+		Args: exactlyOne("database"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client, db, err := databaseFor(cmd, opts, args[0])
+			if err != nil {
+				return err
+			}
+			question := fmt.Sprintf("Give %s a new password? Apps that use the old one stop working.", db.Name)
+			if err := confirm(opts, yes, question); err != nil {
+				return err
+			}
+			db, secret, err := client.RotateDatabasePassword(cmd.Context(), db.ID)
+			if err != nil {
+				return databaseError(err)
+			}
+			return printSecret(opts, db, secret,
+				fmt.Sprintf("%s has a new password. Apps that use it need the new URL and a deploy.", db.Name))
+		},
+	}
+	addYes(cmd, &yes)
+	return cmd
+}
+
+// printSecret prints the connection URL alone on stdout, or with --json the
+// database with the password, and the rest on stderr.
+func printSecret(opts *options, db api.Database, secret api.DatabaseSecret, done string) error {
+	if opts.json {
+		return json.NewEncoder(opts.stdout).Encode(newDatabaseJSON{
+			databaseJSON: toDatabaseJSON(db), Password: secret.Password, ConnectionURI: secret.ConnectionURI,
+		})
+	}
+	fmt.Fprintf(opts.stderr, "%s The connection URL is below, and cannot be shown again.\n", done)
+	_, err := fmt.Fprintln(opts.stdout, secret.ConnectionURI)
+	return err
+}
+
+func databaseFor(cmd *cobra.Command, opts *options, ref string) (*api.Client, api.Database, error) {
+	client, err := opts.client()
+	if err != nil {
+		return nil, api.Database{}, err
+	}
+	db, err := resolveDatabase(cmd.Context(), client, ref)
+	return client, db, err
+}
+
+// resolveDatabase finds a database by its name, its name without sp_p_, or
+// its id.
+func resolveDatabase(ctx context.Context, client *api.Client, ref string) (api.Database, error) {
+	databases, err := client.Databases(ctx)
+	if err != nil {
+		return api.Database{}, err
+	}
+	for _, want := range []string{ref, databaseNamePrefix + ref} {
+		for _, db := range databases {
+			if db.Name == want {
+				return db, nil
+			}
+		}
+	}
+	for _, db := range databases {
+		if db.ID == ref {
+			return db, nil
+		}
+	}
+	return api.Database{}, notFoundError{fmt.Sprintf("no database %q. Run 'lillamolnet databases' to list your databases", ref)}
+}
+
+// databaseError explains why the API refused a change, and what to do.
+func databaseError(err error) error {
+	var apiErr *api.Error
+	if !errors.As(err, &apiErr) {
+		return err
+	}
+	switch {
+	case apiErr.Code == "database_limit_reached":
+		return codeError{exitConflict, apiErr.Detail + ": lillamolnet databases delete <database>"}
+	case apiErr.Status == http.StatusUnprocessableEntity:
+		return usageError{errors.New(strings.TrimSpace(apiErr.Detail))}
+	}
+	return err
+}
+
+func toDatabaseJSON(db api.Database) databaseJSON {
+	return databaseJSON{
+		ID: db.ID, Name: db.Name, Status: db.Status, Host: db.Host, Port: db.Port,
+		Username: db.Username, SSLMode: db.SSLMode, SizeBytes: db.SizeBytes,
+		SizeMeasuredAt: db.SizeMeasuredAt, StorageLimitMB: db.StorageLimitMB,
+		PasswordRotatedAt: db.RotatedAt, CreatedAt: db.InsertedAt, UpdatedAt: db.UpdatedAt,
+	}
+}
+
+// explainDatabaseArg says what <database> is, for every command that takes one.
+func explainDatabaseArg(cmd *cobra.Command) {
+	if strings.Contains(cmd.Use, "<database>") {
+		cmd.Long += "\n\n" + databaseArgHelp
+	}
+	for _, sub := range cmd.Commands() {
+		explainDatabaseArg(sub)
+	}
+}

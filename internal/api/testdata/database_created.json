@@ -1,0 +1,30 @@
+{
+  "data": {
+    "type": "database",
+    "id": "5d1e0c4a-0000-4000-8000-000000000003",
+    "attributes": {
+      "name": "sp_p_photos",
+      "status": "ready",
+      "host": "db-1.lillamolnet.se",
+      "port": 6432,
+      "username": "sp_u_0c9e11d2",
+      "sslmode": "require",
+      "size_bytes": null,
+      "size_measured_at": null,
+      "storage_limit_mb": 5120,
+      "rotated_at": null,
+      "inserted_at": "2026-12-16T20:00:00Z",
+      "updated_at": "2026-12-16T20:00:00Z"
+    },
+    "relationships": {},
+    "links": {},
+    "meta": {}
+  },
+  "meta": {
+    "password": "db-s3cret-password-0123456789abcdef",
+    "connection_uri": "postgres://sp_u_0c9e11d2:db-s3cret-password-0123456789abcdef@db-1.lillamolnet.se:6432/sp_p_photos?sslmode=require"
+  },
+  "jsonapi": {
+    "version": "1.0"
+  }
+}

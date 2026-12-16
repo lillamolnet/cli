@@ -1,0 +1,10 @@
+{
+  "errors": [
+    {
+      "status": "422",
+      "code": "database_limit_reached",
+      "title": "Database Limit Reached",
+      "detail": "You can have at most 3 databases. Delete one first"
+    }
+  ]
+}

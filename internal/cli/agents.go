@@ -14,6 +14,7 @@ Workflow:
   lillamolnet deploy <app> --wait      build and deploy, and wait for the result
   lillamolnet build-logs <build>       the log of a build, for a failed one
   lillamolnet logs <app> --since 15m   the app's own logs
+  lillamolnet databases --json         the Postgres databases
   lillamolnet buckets --json           the buckets, for files that must be kept
 
 Logging in:
@@ -28,14 +29,16 @@ Output:
   The exit code says what happened: lillamolnet help exit-codes.
 
 Scopes:
-  read           apps, status, check, builds, build-logs, buckets, env (names
-                 only)
+  read           apps, status, check, builds, build-logs, databases, buckets,
+                 env (names only)
   deploy         deploy, stop and start, together with read
   logs:read      logs. Also read, unless <app> is the app's id
   env:write      env set and env unset, together with read
   apps:write     apps create, together with read
   storage:write  changes to buckets, together with read. buckets connect,
                  disconnect and rotate-key also need env:write
+  databases:write  databases create, delete and rotate-password, together
+                 with read
   Exit code 4 means the key lacks one. The user creates a new key with
   lillamolnet login.
 
@@ -58,6 +61,14 @@ New app:
   repository, and with 12 when the subdomain is taken. The error then names a
   free one for --subdomain. It never picks another subdomain by itself.
 
+Database:
+  A Postgres database for an app, without the URL passing through you:
+    lillamolnet databases create <name> --yes | lillamolnet env set <app> DATABASE_URL --yes
+    lillamolnet deploy <app> --wait
+  create prints the connection URL alone on stdout, once. It cannot be shown
+  again. An account has at most 3 databases, and create exits with 12 at the
+  limit. databases delete removes everything in it, without a backup.
+
 Files:
   An app's disk is replaced at every deploy. Uploads belong in a bucket:
     lillamolnet buckets create uploads --wait --yes
@@ -78,7 +89,7 @@ Good to know:
   - logs --limit keeps the newest lines, and says on stderr when it cut any.
     --grep is case-sensitive.
   - Without a terminal, apps create, stop, env set, env unset and changes to
-    buckets need --yes.
+    databases and buckets need --yes.
     Give a secret on stdin: printf %s "$VALUE" | lillamolnet env set <app> KEY --yes
   - Env changes take effect at the next deploy.
   - deploy --branch builds another branch. With auto deploy on, the next push

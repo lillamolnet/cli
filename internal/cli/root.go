@@ -150,7 +150,9 @@ func newRootCommand(opts *options) *cobra.Command {
 		{"builds", "Builds and logs:", []*cobra.Command{
 			newBuildsCommand(opts), newBuildLogsCommand(opts), newLogsCommand(opts),
 		}},
-		{"config", "Configuration and storage:", []*cobra.Command{newEnvCommand(opts), newBucketsCommand(opts)}},
+		{"config", "Configuration and storage:", []*cobra.Command{
+			newEnvCommand(opts), newDatabasesCommand(opts), newBucketsCommand(opts),
+		}},
 		{"account", "Account:", []*cobra.Command{
 			newLoginCommand(opts), newLogoutCommand(opts), newWhoamiCommand(opts), newVersionCommand(opts),
 		}},
@@ -180,6 +182,7 @@ func newRootCommand(opts *options) *cobra.Command {
 	})
 
 	explainBucketArg(root)
+	explainDatabaseArg(root)
 	explainAppArg(root)
 	return root
 }

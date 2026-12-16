@@ -426,6 +426,116 @@
         ],
         "type": "object"
       },
+      "database": {
+        "additionalProperties": false,
+        "description": "A \"Resource object\" representing a database",
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "description": "An attributes object for a database",
+            "properties": {
+              "host": {
+                "description": "Field included by default.",
+                "type": "string"
+              },
+              "inserted_at": {
+                "description": "Field included by default.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "name": {
+                "description": "Field included by default.",
+                "type": "string"
+              },
+              "port": {
+                "description": "Field included by default.",
+                "type": "integer"
+              },
+              "rotated_at": {
+                "description": "Field included by default.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "size_bytes": {
+                "description": "Field included by default.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "size_measured_at": {
+                "description": "Field included by default.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "sslmode": {
+                "description": "Field included by default.",
+                "type": "string"
+              },
+              "status": {
+                "description": "Field included by default.",
+                "enum": [
+                  "creating",
+                  "ready",
+                  "disabled",
+                  "error"
+                ],
+                "type": "string"
+              },
+              "storage_limit_mb": {
+                "description": "Field included by default.",
+                "type": "integer"
+              },
+              "updated_at": {
+                "description": "Field included by default.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "username": {
+                "description": "Field included by default.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "username",
+              "status",
+              "host",
+              "port",
+              "sslmode",
+              "storage_limit_mb",
+              "inserted_at",
+              "updated_at"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "links": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "relationships": {
+            "additionalProperties": false,
+            "description": "A relationships object for a database",
+            "properties": {},
+            "type": "object"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "type": "object"
+      },
       "deploy": {
         "additionalProperties": false,
         "description": "A \"Resource object\" representing a deploy",
@@ -2824,6 +2934,383 @@
         ]
       }
     },
+    "/api/v1/databases": {
+      "get": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "Your databases, newest first. The password is never shown here.",
+        "parameters": [
+          {
+            "description": "Relationship paths to include in the response",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "pattern": "^()(,())*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Limits the response fields to only those listed for each type",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "additionalProperties": true,
+              "example": {
+                "database": "name,username,status,pooled_host,pooled_port,sslmode,size_bytes,size_measured_at,storage_limit_mb,rotated_at,inserted_at,updated_at"
+              },
+              "properties": {
+                "database": {
+                  "description": "Comma separated field names for database",
+                  "example": "name,username,status,pooled_host,pooled_port,sslmode,size_bytes,size_measured_at,storage_limit_mb,rotated_at,inserted_at,updated_at",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "description": "An array of resource objects representing a database",
+                      "items": {
+                        "$ref": "#/components/schemas/database"
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "included": {
+                      "items": {
+                        "oneOf": []
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "jsonapi": {
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "links": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "database"
+        ]
+      },
+      "post": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "Needs the read and databases:write scopes. Create a Postgres database on a server the platform chooses, and answer when it is ready. The password and the connection URI are in meta, only in this answer. One database more than an account can have is 422 database_limit_reached, no room on the platform is 503 no_capacity, and a server that could not create it is 502 provisioning_failed.",
+        "operationId": "create_database",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "attributes": {
+                        "properties": {
+                          "name": {
+                            "description": "Optional. Becomes the database's name with the prefix sp_p_, in lowercase letters, digits and underscores",
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/database"
+                    },
+                    "jsonapi": {
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "meta": {
+                      "properties": {
+                        "connection_uri": {
+                          "description": "postgres://user:password@host:port/name?sslmode=require. Give it to your app as DATABASE_URL",
+                          "type": "string"
+                        },
+                        "password": {
+                          "description": "The password. It is not stored, and is shown only here",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "connection_uri",
+                        "password"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The new database, with its password"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "database"
+        ]
+      }
+    },
+    "/api/v1/databases/{id}": {
+      "delete": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "Needs the read and databases:write scopes. Delete a database and everything in it, at once. This cannot be undone. Apps that use it stop working.",
+        "operationId": "delete_database",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "database"
+        ]
+      },
+      "get": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "One of your databases. The size is measured every night.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "description": "Relationship paths to include in the response",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "pattern": "^()(,())*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Limits the response fields to only those listed for each type",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "additionalProperties": true,
+              "example": {
+                "database": "name,username,status,pooled_host,pooled_port,sslmode,size_bytes,size_measured_at,storage_limit_mb,rotated_at,inserted_at,updated_at"
+              },
+              "properties": {
+                "database": {
+                  "description": "Comma separated field names for database",
+                  "example": "name,username,status,pooled_host,pooled_port,sslmode,size_bytes,size_measured_at,storage_limit_mb,rotated_at,inserted_at,updated_at",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/database"
+                    },
+                    "included": {
+                      "items": {
+                        "oneOf": []
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "jsonapi": {
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "links": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "database"
+        ]
+      }
+    },
+    "/api/v1/databases/{id}/rotate_password": {
+      "post": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "Needs the read and databases:write scopes. Give the database a new password. The old one stops working at once, so apps that use it need the new connection URI and a deploy. The password and the connection URI are in meta, only in this answer.",
+        "operationId": "rotate_database_password",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/database"
+                    },
+                    "jsonapi": {
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "meta": {
+                      "properties": {
+                        "connection_uri": {
+                          "description": "postgres://user:password@host:port/name?sslmode=require. Give it to your app as DATABASE_URL",
+                          "type": "string"
+                        },
+                        "password": {
+                          "description": "The password. It is not stored, and is shown only here",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "connection_uri",
+                        "password"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The database, with its new password"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "database"
+        ]
+      }
+    },
     "/api/v1/device/codes": {
       "post": {
         "callbacks": {},
@@ -3087,7 +3574,8 @@
                                   "env:write",
                                   "logs:read",
                                   "apps:write",
-                                  "storage:write"
+                                  "storage:write",
+                                  "databases:write"
                                 ],
                                 "type": "string"
                               },

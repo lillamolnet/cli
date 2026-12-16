@@ -54,6 +54,10 @@ it: `my-blog` for `https://my-blog.lillamolnet.se`. Its id or name works too.
 | `lillamolnet env <app>` | Lists an app's environment variables by key. The values are never shown |
 | `lillamolnet env set <app> KEY=VALUE` | Sets a variable, or rotates a secret one. The value can also come on stdin. Takes effect at the next deploy |
 | `lillamolnet env unset <app> KEY` | Removes a variable. Takes effect at the next deploy |
+| `lillamolnet databases` | Lists your Postgres databases, newest first, with their size and limit |
+| `lillamolnet databases create [name]` | Creates a Postgres database on a server the platform chooses, and prints the connection URL once, alone on stdout, so that it can be piped to `env set` |
+| `lillamolnet databases rotate-password <database>` | Gives a database a new password, and prints the new connection URL once. The old one stops working at once |
+| `lillamolnet databases delete <database>` | Deletes a database and everything in it, at once. This cannot be undone |
 | `lillamolnet buckets` | Lists your buckets, private S3-compatible storage for files, newest first |
 | `lillamolnet buckets create <name>` | Creates a bucket. `--wait` waits until it is ready, for at most `--timeout` (default 2m) |
 | `lillamolnet buckets connect <bucket> <app>` | Gives the app the variables S3 clients read. If the app already has some with other values, nothing is changed unless you give `--overwrite`. Takes effect at the next deploy |
@@ -93,8 +97,9 @@ A key has scopes. `deploy`, `stop` and `start` need `read` and `deploy`. `logs` 
 since logs may contain personal data, and also `read` unless you give the
 app's id. `env set` and `env unset` need `read` and `env:write`. `apps create` needs `read`
 and `apps:write`. Changes to buckets need `read` and `storage:write`, and `buckets connect`,
-`disconnect` and `rotate-key` also `env:write`. `read` is enough for the other commands.
-A key from before `storage:write` existed does not have it. Run `lillamolnet login` again.
+`disconnect` and `rotate-key` also `env:write`. Changes to databases need `read` and
+`databases:write`. `read` is enough for the other commands. A key from before
+`storage:write` or `databases:write` existed does not have it. Run `lillamolnet login` again.
 
 ## Output
 
@@ -130,8 +135,15 @@ argument, so that it does not end up in the shell's history:
 printf %s "$DATABASE_URL" | lillamolnet env set myapp DATABASE_URL --yes
 ```
 
-`buckets key create` is the only command that prints a secret. With `--rclone` it
-can go straight to the file:
+Three commands print a secret. `databases create` and `databases rotate-password`
+print the connection URL alone on stdout, and the rest on stderr, so it can go
+straight to an app:
+
+```sh
+lillamolnet databases create images --yes | lillamolnet env set myapp DATABASE_URL --yes
+```
+
+`buckets key create` prints a key. With `--rclone` it can go straight to the file:
 
 ```sh
 lillamolnet buckets key create uploads --rclone --yes >> ~/.config/rclone/rclone.conf
@@ -299,6 +311,36 @@ it is being deployed, does not stop the wait.
 "takes_effect"}`, where `result` is `created`, `updated`, `rotated` or `removed`
 and `takes_effect` is `next_deploy`.
 
+`databases --json` is an array of databases, newest first. `status` is
+`creating`, `ready` or `disabled`. The size is measured every night, and
+`size_bytes` and `size_measured_at` are `null` until then. `storage_limit_mb` is
+how large the database may grow. The password is never in it.
+
+```json
+[
+  {
+    "id": "5d1e0c4a-0000-4000-8000-000000000001",
+    "name": "sp_p_images",
+    "status": "ready",
+    "host": "db-1.lillamolnet.se",
+    "port": 6432,
+    "username": "sp_u_4f2a9c1e",
+    "sslmode": "require",
+    "size_bytes": 8650752,
+    "size_measured_at": "2026-12-16T03:00:02Z",
+    "storage_limit_mb": 5120,
+    "password_rotated_at": null,
+    "created_at": "2026-12-10T09:30:00Z",
+    "updated_at": "2026-12-16T03:00:02Z"
+  }
+]
+```
+
+`databases create --json` and `databases rotate-password --json` give one
+database with `password` and `connection_uri` as well, the only time they are
+shown. `databases delete --json` gives `{"database", "result"}`, where `result`
+is `deleted`.
+
 `buckets --json` is an array of buckets, newest first, and
 `buckets create --json` one of them. `status` is `creating`, `ready`, `deleting`
 or `error`. `region` and `endpoint` are `null` until the bucket is ready. The size
@@ -358,7 +400,7 @@ in the same format as `apps --json`. `result` is `stopped`, `started`,
 | 9 | `deploy --wait` and `buckets create --wait`: gave up waiting after `--timeout`. The work goes on |
 | 10 | `deploy`: a build of the app is already queued or running, so no new one was started |
 | 11 | `check`: a check failed |
-| 12 | `apps create`: the subdomain is taken, and the error names a free one. `env set`: a secret variable cannot become plain. `buckets`: the app already has the variables, the bucket is connected or not ready, or it already has a key of your own |
+| 12 | `apps create`: the subdomain is taken, and the error names a free one. `env set`: a secret variable cannot become plain. `databases create`: the account has as many databases as it may. `buckets`: the app already has the variables, the bucket is connected or not ready, or it already has a key of your own |
 
 ## Repository requirements
 
@@ -422,6 +464,7 @@ Workflow:
   lillamolnet deploy <app> --wait      build and deploy, and wait for the result
   lillamolnet build-logs <build>       the log of a build, for a failed one
   lillamolnet logs <app> --since 15m   the app's own logs
+  lillamolnet databases --json         the Postgres databases
   lillamolnet buckets --json           the buckets, for files that must be kept
 
 Logging in:
@@ -436,14 +479,16 @@ Output:
   The exit code says what happened: lillamolnet help exit-codes.
 
 Scopes:
-  read           apps, status, check, builds, build-logs, buckets, env (names
-                 only)
+  read           apps, status, check, builds, build-logs, databases, buckets,
+                 env (names only)
   deploy         deploy, stop and start, together with read
   logs:read      logs. Also read, unless <app> is the app's id
   env:write      env set and env unset, together with read
   apps:write     apps create, together with read
   storage:write  changes to buckets, together with read. buckets connect,
                  disconnect and rotate-key also need env:write
+  databases:write  databases create, delete and rotate-password, together
+                 with read
   Exit code 4 means the key lacks one. The user creates a new key with
   lillamolnet login.
 
@@ -466,6 +511,14 @@ New app:
   repository, and with 12 when the subdomain is taken. The error then names a
   free one for --subdomain. It never picks another subdomain by itself.
 
+Database:
+  A Postgres database for an app, without the URL passing through you:
+    lillamolnet databases create <name> --yes | lillamolnet env set <app> DATABASE_URL --yes
+    lillamolnet deploy <app> --wait
+  create prints the connection URL alone on stdout, once. It cannot be shown
+  again. An account has at most 3 databases, and create exits with 12 at the
+  limit. databases delete removes everything in it, without a backup.
+
 Files:
   An app's disk is replaced at every deploy. Uploads belong in a bucket:
     lillamolnet buckets create uploads --wait --yes
@@ -486,7 +539,7 @@ Good to know:
   - logs --limit keeps the newest lines, and says on stderr when it cut any.
     --grep is case-sensitive.
   - Without a terminal, apps create, stop, env set, env unset and changes to
-    buckets need --yes.
+    databases and buckets need --yes.
     Give a secret on stdin: printf %s "$VALUE" | lillamolnet env set <app> KEY --yes
   - Env changes take effect at the next deploy.
   - deploy --branch builds another branch. With auto deploy on, the next push
