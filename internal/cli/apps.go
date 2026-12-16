@@ -114,6 +114,15 @@ func toAppJSON(app api.App) appJSON {
 	}
 }
 
+// deployedState is state, but "not deployed" for an app that has never been
+// deployed and is not stopped (control_plane 086).
+func deployedState(app api.App, latest *api.Deploy) string {
+	if latest == nil && app.StoppedAt == nil {
+		return "not deployed"
+	}
+	return state(app)
+}
+
 func state(app api.App) string {
 	switch {
 	case app.StoppedAt == nil:

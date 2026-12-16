@@ -3,6 +3,9 @@ package cli
 import (
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/lillamolnet/cli/internal/api"
 )
 
 // control_plane 086: friktionen som en agent utan förkunskaper hittade.
@@ -55,5 +58,20 @@ func TestAgentsHelpHasNodeSSLMode(t *testing.T) {
 	_, stdout, _ := runWithAPI(t, "http://127.0.0.1:1", "help", "agents")
 	if !strings.Contains(stdout, "uselibpqcompat=true") || strings.Contains(stdout, "See the docs") {
 		t.Errorf("help agents: %q", stdout)
+	}
+}
+
+// An app that has never been deployed is not "started" (086).
+func TestDeployedState(t *testing.T) {
+	never := api.App{}
+	if got := deployedState(never, nil); got != "not deployed" {
+		t.Errorf("never deployed: %q", got)
+	}
+	if got := deployedState(never, &api.Deploy{}); got != "started" {
+		t.Errorf("deployed: %q", got)
+	}
+	stopped := time.Now()
+	if got := deployedState(api.App{StoppedAt: &stopped}, nil); got != "stopped" {
+		t.Errorf("stopped: %q", got)
 	}
 }

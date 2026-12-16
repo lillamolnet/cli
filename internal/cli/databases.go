@@ -128,7 +128,8 @@ func newDatabasesCreateCommand(opts *options) *cobra.Command {
 			secretOnStdout + "\n\n" +
 			"  lillamolnet databases create images --yes | lillamolnet env set my-blog DATABASE_URL --yes\n\n" +
 			"The URL ends in ?sslmode=require, with a self-signed certificate. Node's pg needs\n" +
-			"uselibpqcompat=true added to it in code: lillamolnet help agents shows how.\n\n" + askHelp,
+			"uselibpqcompat=true added to the URL: lillamolnet help agents shows how,\n" +
+			"without changing the code.\n\n" + askHelp,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) > 1 {
 				return usageError{fmt.Errorf("%s takes at most one name, got %d arguments", cmd.CommandPath(), len(args))}
@@ -242,7 +243,7 @@ func printSecret(opts *options, db api.Database, secret api.DatabaseSecret, done
 			databaseJSON: toDatabaseJSON(db), Password: secret.Password, ConnectionURI: secret.ConnectionURI,
 		})
 	}
-	fmt.Fprintf(opts.stderr, "%s The connection URL is below, and cannot be shown again.\n", done)
+	fmt.Fprintf(opts.stderr, "%s The connection URL is on stdout, and cannot be shown again.\n", done)
 	_, err := fmt.Fprintln(opts.stdout, secret.ConnectionURI)
 	return err
 }

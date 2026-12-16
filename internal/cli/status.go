@@ -130,7 +130,7 @@ func printStatus(out io.Writer, status api.AppStatus) error {
 	if app.URL != "" {
 		fmt.Fprintf(w, "URL:\t%s\n", app.URL)
 	}
-	fmt.Fprintf(w, "State:\t%s\n", state(app))
+	fmt.Fprintf(w, "State:\t%s\n", deployedState(app, status.LatestDeploy))
 	fmt.Fprintf(w, "Repo:\t%s\n", app.RepoURL)
 	if s := app.Settings; s.ContainerPort != 0 {
 		fmt.Fprintf(w, "Port:\t%d\n", s.ContainerPort)
