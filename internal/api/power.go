@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"time"
 )
 
 // The results of stopping and starting an app.
@@ -32,4 +33,20 @@ func (c *Client) power(ctx context.Context, appID, action string) (App, string, 
 		return App{}, "", err
 	}
 	return toApp(doc.Data), doc.Meta.Result, nil
+}
+
+// appDeleteTimeout is for the build server's teardown, which the API waits
+// for.
+const appDeleteTimeout = 3 * time.Minute
+
+// DeleteApp deletes the app (control_plane 084). The build server removes its
+// containers, and its variables, domains and TCP ports are deleted. When the
+// teardown fails it is an *Error with the code teardown_failed, and the app is
+// marked as being deleted, so a new call does it again.
+func (c *Client) DeleteApp(ctx context.Context, appID string) error {
+	_, err := c.fetch(ctx, request{
+		method: http.MethodDelete, path: []string{"apps", appID}, accept: mediaType,
+		limit: maxDocumentSize, timeout: appDeleteTimeout,
+	})
+	return err
 }

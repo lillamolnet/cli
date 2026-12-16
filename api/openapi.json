@@ -1502,6 +1502,34 @@
       }
     },
     "/api/v1/apps/{id}": {
+      "delete": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "Delete one of your apps. Needs the read and apps:write scopes. The build server removes its containers, image and routing, and its environment variables, domains and TCP ports are deleted at once. The subdomain is then free. The answer is 204 when it is done. When the build server cannot remove it, the answer is 502 teardown_failed and the app stays marked as being deleted: try again.",
+        "operationId": "delete_app",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "app"
+        ]
+      },
       "get": {
         "callbacks": {},
         "deprecated": false,

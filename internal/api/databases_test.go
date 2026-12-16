@@ -112,3 +112,23 @@ func TestDatabaseLimit(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+// DELETE /api/v1/apps/{id} (control_plane 084): the spec has it, with 204.
+func TestDeleteApp(t *testing.T) {
+	doc := loadSpec(t)
+	if op := doc.Paths.Find("/api/v1/apps/{id}").GetOperation("DELETE"); op == nil || op.Responses.Status(204) == nil {
+		t.Fatal("the spec has no DELETE /api/v1/apps/{id} with 204")
+	}
+
+	var request string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		request = r.Method + " " + r.URL.Path
+		w.WriteHeader(204)
+	}))
+	defer srv.Close()
+	client, _ := New(srv.URL, "key", "dev")
+
+	if err := client.DeleteApp(context.Background(), "a1"); err != nil || request != "DELETE /api/v1/apps/a1" {
+		t.Errorf("request = %q, err = %v", request, err)
+	}
+}

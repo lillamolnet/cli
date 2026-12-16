@@ -1,0 +1,10 @@
+{
+  "errors": [
+    {
+      "status": "502",
+      "code": "teardown_failed",
+      "title": "Bad Gateway",
+      "detail": "The build server could not remove the app. It is marked as being deleted: try again"
+    }
+  ]
+}

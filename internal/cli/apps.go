@@ -83,7 +83,7 @@ func newAppsCommand(opts *options) *cobra.Command {
 		},
 	}
 
-	cmd.AddCommand(newAppsCreateCommand(opts))
+	cmd.AddCommand(newAppsCreateCommand(opts), newAppsDeleteCommand(opts))
 	return cmd
 }
 

@@ -34,7 +34,7 @@ Scopes:
   deploy         deploy, stop and start, together with read
   logs:read      logs. Also read, unless <app> is the app's id
   env:write      env set and env unset, together with read
-  apps:write     apps create, together with read
+  apps:write     apps create and apps delete, together with read
   storage:write  changes to buckets, together with read. buckets connect,
                  disconnect and rotate-key also need env:write
   databases:write  databases create, delete and rotate-password, together
@@ -88,11 +88,12 @@ Good to know:
     a deploy. No lines is not an error.
   - logs --limit keeps the newest lines, and says on stderr when it cut any.
     --grep is case-sensitive.
-  - Without a terminal, apps create, stop, env set, env unset and changes to
-    databases and buckets need --yes.
+  - Without a terminal, apps create, apps delete, stop, env set, env unset and
+    changes to databases and buckets need --yes.
     Give a secret on stdin: printf %s "$VALUE" | lillamolnet env set <app> KEY --yes
   - Env changes take effect at the next deploy.
   - deploy --branch builds another branch. With auto deploy on, the next push
     to the auto deploy branch replaces it.
-  - Deploy, stop and env changes affect a live app, and apps create takes a
-    subdomain. Ask the user first unless they asked for it.`
+  - Deploy, stop, apps delete and env changes affect a live app, and apps
+    create takes a subdomain. Ask the user first unless they asked for it.
+    apps delete cannot be undone.`

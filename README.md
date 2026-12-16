@@ -45,6 +45,7 @@ it: `my-blog` for `https://my-blog.lillamolnet.se`. Its id or name works too.
 | `lillamolnet whoami` | Shows the user and the API key in use, with its scopes and expiry |
 | `lillamolnet apps` | Lists your apps, newest first |
 | `lillamolnet apps create` | Creates an app from the GitHub repository you are in, or the one in `--repo owner/repo`. The platform chooses the servers. `--name` and `--subdomain` default to the repository's name, and `--auto-deploy` deploys every push to the default branch, or to `--auto-deploy=<branch>`. The app is not deployed |
+| `lillamolnet apps delete <app>` | Deletes an app. Its containers, environment variables, domains and TCP ports are removed, and the subdomain is free. This cannot be undone. Databases and buckets are kept |
 | `lillamolnet status <app>` | Shows an app with its port, health check and limits, and its latest build and latest deploy. `<app>` is the subdomain, id or name |
 | `lillamolnet check [<app>]` | Checks that the repository in the current directory can be deployed, without deploying it. Without `<app>`, the app is found from the git remote. `--build` also builds and runs the image with Docker, and `--env-file` gives it env variables |
 | `lillamolnet builds <app>` | Lists an app's builds, newest first. `--limit` sets how many, at most 100 |
@@ -95,7 +96,7 @@ shells, logs and transcripts.
 
 A key has scopes. `deploy`, `stop` and `start` need `read` and `deploy`. `logs` needs `logs:read`,
 since logs may contain personal data, and also `read` unless you give the
-app's id. `env set` and `env unset` need `read` and `env:write`. `apps create` needs `read`
+app's id. `env set` and `env unset` need `read` and `env:write`. `apps create` and `apps delete` need `read`
 and `apps:write`. Changes to buckets need `read` and `storage:write`, and `buckets connect`,
 `disconnect` and `rotate-key` also `env:write`. Changes to databases need `read` and
 `databases:write`. `read` is enough for the other commands. A key from before
@@ -377,6 +378,8 @@ key revoke --json` give `{"bucket", "result"}`, where `result` is `deleting` or
 `revoked`. `buckets key create --json` gives `{"bucket", "bucket_name", "endpoint",
 "region", "access", "access_key_id", "secret_access_key"}`, with the secret.
 
+`apps delete --json` gives `{"app", "result"}`, where `result` is `deleted`.
+
 `stop --json` and `start --json` give `{"app": ..., "result": ...}`, with the app
 in the same format as `apps --json`. `result` is `stopped`, `started`,
 `redeploying` (the container was gone, so the same build is deployed again) or
@@ -484,7 +487,7 @@ Scopes:
   deploy         deploy, stop and start, together with read
   logs:read      logs. Also read, unless <app> is the app's id
   env:write      env set and env unset, together with read
-  apps:write     apps create, together with read
+  apps:write     apps create and apps delete, together with read
   storage:write  changes to buckets, together with read. buckets connect,
                  disconnect and rotate-key also need env:write
   databases:write  databases create, delete and rotate-password, together
@@ -538,14 +541,15 @@ Good to know:
     a deploy. No lines is not an error.
   - logs --limit keeps the newest lines, and says on stderr when it cut any.
     --grep is case-sensitive.
-  - Without a terminal, apps create, stop, env set, env unset and changes to
-    databases and buckets need --yes.
+  - Without a terminal, apps create, apps delete, stop, env set, env unset and
+    changes to databases and buckets need --yes.
     Give a secret on stdin: printf %s "$VALUE" | lillamolnet env set <app> KEY --yes
   - Env changes take effect at the next deploy.
   - deploy --branch builds another branch. With auto deploy on, the next push
     to the auto deploy branch replaces it.
-  - Deploy, stop and env changes affect a live app, and apps create takes a
-    subdomain. Ask the user first unless they asked for it.
+  - Deploy, stop, apps delete and env changes affect a live app, and apps
+    create takes a subdomain. Ask the user first unless they asked for it.
+    apps delete cannot be undone.
 ```
 
 ## Development
