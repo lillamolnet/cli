@@ -54,9 +54,12 @@ func TestEnvSetScopeDefault(t *testing.T) {
 	}
 }
 
-func TestAgentsHelpHasNodeSSLMode(t *testing.T) {
+// The certificate is from Let's Encrypt (infra 038): pg needs nothing, Ecto
+// needs ssl=true.
+func TestAgentsHelpHasTLS(t *testing.T) {
 	_, stdout, _ := runWithAPI(t, "http://127.0.0.1:1", "help", "agents")
-	if !strings.Contains(stdout, "uselibpqcompat=true") || strings.Contains(stdout, "See the docs") {
+	if strings.Contains(stdout, "uselibpqcompat") || !strings.Contains(stdout, "&ssl=true") ||
+		strings.Contains(stdout, "self-signed") || strings.Contains(stdout, "See the docs") {
 		t.Errorf("help agents: %q", stdout)
 	}
 }

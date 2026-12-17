@@ -525,15 +525,18 @@ Database:
   create prints the connection URL alone on stdout, once. It cannot be shown
   again. An account has at most 3 databases, and create exits with 12 at the
   limit. databases delete removes everything in it, without a backup.
-  The URL ends in ?sslmode=require: encrypted, with a self-signed certificate.
-  Node's pg treats require as verify-full and refuses it. Without changing
-  the code, give the app the URL with uselibpqcompat=true added:
+  The URL ends in ?sslmode=require, and the server has a certificate from
+  Let's Encrypt for the name in it. Node's pg, psql and most other clients
+  need nothing more. Ecto ignores sslmode and connects without TLS, which the
+  server refuses. Without changing the code, give the app the URL with
+  ssl=true added, which Ecto reads:
     lillamolnet databases create <name> --yes \
-      | sed 's/$/\&uselibpqcompat=true/' \
+      | sed 's/$/\&ssl=true/' \
       | lillamolnet env set <app> DATABASE_URL --yes
   Only the app reads its DATABASE_URL, so other clients are not affected.
-  Ecto ignores sslmode, and needs ssl: [verify: :verify_none] in code. Most
-  other clients read sslmode and need nothing.
+  A database created before 2026-12-17 has an IP address in its URL, which
+  Node's pg refuses. rotate-password gives it a URL with the name, and the old
+  password stops working at once.
 
 Files:
   An app's disk is replaced at every deploy. Uploads belong in a bucket:
