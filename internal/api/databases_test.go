@@ -86,13 +86,23 @@ func TestDatabaseChanges(t *testing.T) {
 			"POST /api/v1/databases/d1/rotate_password", ""},
 		{"connect", 200, "database_connected.json",
 			func(c *Client) (string, error) {
-				keys, err := c.ConnectDatabase(ctx, "d1", "a1", false)
+				keys, err := c.ConnectDatabase(ctx, "d1", "a1", ConnectOptions{})
 				if len(keys) != 1 {
 					return "", errors.New("no keys")
 				}
 				return keys[0], err
 			},
 			"PUT /api/v1/databases/d1/apps/a1", `{"data":{"attributes":{"overwrite":false},"type":"database"}}`},
+		{"connect with a name and the PG variables", 200, "database_connected.json",
+			func(c *Client) (string, error) {
+				keys, err := c.ConnectDatabase(ctx, "d1", "a1", ConnectOptions{EnvKey: "DB_URL", PGVars: true})
+				if len(keys) != 1 {
+					return "", errors.New("no keys")
+				}
+				return keys[0], err
+			},
+			"PUT /api/v1/databases/d1/apps/a1",
+			`{"data":{"attributes":{"env_key":"DB_URL","overwrite":false,"pg_vars":true},"type":"database"}}`},
 		{"disconnect", 204, "",
 			func(c *Client) (string, error) { return "", c.DisconnectDatabase(ctx, "d1", "a1") },
 			"DELETE /api/v1/databases/d1/apps/a1", ""},

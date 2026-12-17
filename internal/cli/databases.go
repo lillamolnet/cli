@@ -132,6 +132,7 @@ func newDatabasesCommand(opts *options) *cobra.Command {
 func newDatabasesCreateCommand(opts *options) *cobra.Command {
 	var yes bool
 	var connectApp string
+	var connect api.ConnectOptions
 
 	cmd := &cobra.Command{
 		Use: "create [name]",
@@ -142,9 +143,10 @@ func newDatabasesCreateCommand(opts *options) *cobra.Command {
 		Long: "Create a Postgres database. The name gets the prefix sp_p_, in lowercase letters,\n" +
 			"digits and underscores, and without a name it is random. It takes a few seconds.\n\n" +
 			"--connect gives an app DATABASE_URL, as databases connect does, and the URL is\n" +
-			"not printed. It needs the env:write scope too. When the app already has\n" +
-			"DATABASE_URL for another database, the database is created but not connected,\n" +
-			"and the command exits with 12.\n\n" +
+			"not printed. --as and --pg-vars work as for databases connect. It needs the\n" +
+			"env:write scope too. When the app already has one of the variables for\n" +
+			"something else, the database is created but not connected, and the command\n" +
+			"exits with 12.\n\n" +
 			"Without --connect, " + lowerFirst(secretOnStdout) + "\n\n" +
 			"  lillamolnet databases create images --yes | lillamolnet env set my-blog DATABASE_URL --yes\n\n" +
 			"The URL ends in ?sslmode=require, with a certificate from Let's Encrypt. Ecto\n" +
@@ -192,7 +194,7 @@ func newDatabasesCreateCommand(opts *options) *cobra.Command {
 			}
 
 			fmt.Fprintf(opts.stderr, "Created %s.\n", db.Name)
-			keys, err := client.ConnectDatabase(cmd.Context(), db.ID, app.ID, false)
+			keys, err := client.ConnectDatabase(cmd.Context(), db.ID, app.ID, connect)
 			if err != nil {
 				return databaseError(err, db.Name, app.Subdomain)
 			}
@@ -200,26 +202,39 @@ func newDatabasesCreateCommand(opts *options) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&connectApp, "connect", "", "give this app DATABASE_URL")
+	addConnectFlags(cmd, &connect)
 	addYes(cmd, &yes)
 	return cmd
 }
 
+func addConnectFlags(cmd *cobra.Command, connect *api.ConnectOptions) {
+	cmd.Flags().StringVar(&connect.EnvKey, "as", "", "the variable's name, instead of DATABASE_URL")
+	cmd.Flags().BoolVar(&connect.PGVars, "pg-vars", false,
+		"also set PGHOST, PGPORT, PGUSER, PGPASSWORD, PGDATABASE and PGSSLMODE")
+}
+
 func newDatabasesConnectCommand(opts *options) *cobra.Command {
-	var yes, overwrite bool
+	var yes bool
+	var connect api.ConnectOptions
 
 	cmd := &cobra.Command{
 		Use: "connect <database> <app>",
 		Example: "  lillamolnet databases connect sp_p_images my-blog --yes\n" +
-			"  lillamolnet databases connect sp_p_images my-blog --overwrite --yes",
+			"  lillamolnet databases connect sp_p_images my-blog --as DB_URL --yes\n" +
+			"  lillamolnet databases connect sp_p_images my-blog --pg-vars --yes",
 		Annotations: map[string]string{scopeAnnotation: databaseEnvScopes},
 		Short:       "Connect a database to an app, by setting DATABASE_URL",
-		Long: "Connect a database to an app. The app gets DATABASE_URL as a secret, and the URL\n" +
-			"is never printed. It takes effect at the next deploy. A new password from\n" +
-			"rotate-password reaches every connected app by itself.\n\n" +
-			"When the app already has DATABASE_URL for another database, nothing is changed,\n" +
-			"and the command exits with 12. --overwrite replaces it, and the old value is\n" +
-			"gone. --yes does not. A DATABASE_URL for the same database gets the current URL,\n" +
-			"and keeps parameters of its own, such as ssl=true.\n\n" +
+		Long: "Connect a database to an app. The app gets the connection URL as a secret, in\n" +
+			"DATABASE_URL, and the URL is never printed. It takes effect at the next deploy.\n" +
+			"A new password from rotate-password reaches every connected app by itself.\n\n" +
+			"Read the app's code for the name it uses. --as names the variable, for example\n" +
+			"DB_URL for Laravel. --pg-vars also sets PGHOST, PGPORT, PGUSER, PGPASSWORD,\n" +
+			"PGDATABASE and PGSSLMODE, which psql, psycopg, Node's pg and other libpq\n" +
+			"clients read without any code. The URL starts with postgresql://.\n\n" +
+			"When the app already has one of the variables for something else, nothing is\n" +
+			"changed, and the command exits with 12. --overwrite replaces them, and the old\n" +
+			"values are gone. --yes does not. Variables for the same database get the\n" +
+			"current values, and a URL keeps parameters of its own, such as ssl=true.\n\n" +
 			"A database created before 2026-12-17 has no stored password, and exits with 12:\n" +
 			"give it one with rotate-password first.\n\n" + askHelp,
 		Args: databaseAndApp,
@@ -230,21 +245,22 @@ func newDatabasesConnectCommand(opts *options) *cobra.Command {
 			}
 
 			question := fmt.Sprintf("Connect %s to %s?", db.Name, app.Subdomain)
-			if overwrite {
-				question = fmt.Sprintf("Connect %s to %s, and replace the DATABASE_URL it already has?", db.Name, app.Subdomain)
+			if connect.Overwrite {
+				question = fmt.Sprintf("Connect %s to %s, and replace variables it already has?", db.Name, app.Subdomain)
 			}
 			if err := confirm(opts, yes, question); err != nil {
 				return err
 			}
 
-			keys, err := client.ConnectDatabase(cmd.Context(), db.ID, app.ID, overwrite)
+			keys, err := client.ConnectDatabase(cmd.Context(), db.ID, app.ID, connect)
 			if err != nil {
 				return databaseError(err, db.Name, app.Subdomain)
 			}
 			return printConnected(opts, db, app, keys)
 		},
 	}
-	cmd.Flags().BoolVar(&overwrite, "overwrite", false, "replace a DATABASE_URL that the app already has")
+	cmd.Flags().BoolVar(&connect.Overwrite, "overwrite", false, "replace variables that the app has for something else")
+	addConnectFlags(cmd, &connect)
 	addYes(cmd, &yes)
 	return cmd
 }
@@ -256,16 +272,17 @@ func newDatabasesDisconnectCommand(opts *options) *cobra.Command {
 		Use:         "disconnect <database> <app>",
 		Example:     "  lillamolnet databases disconnect sp_p_images my-blog --yes",
 		Annotations: map[string]string{scopeAnnotation: databaseEnvScopes},
-		Short:       "Remove a database's DATABASE_URL from an app",
-		Long: "Remove DATABASE_URL from an app that is connected to the database. The database\n" +
-			"and its data are kept. It takes effect at the next deploy.\n\n" + askHelp,
+		Short:       "Remove a database's variables from an app",
+		Long: "Remove the database's variables from a connected app: the URLs with its user,\n" +
+			"under any name, and the PG variables. The database and its data are kept. It\n" +
+			"takes effect at the next deploy.\n\n" + askHelp,
 		Args: databaseAndApp,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			client, db, app, err := databaseAndAppFor(cmd, opts, args)
 			if err != nil {
 				return err
 			}
-			if err := confirm(opts, yes, fmt.Sprintf("Remove DATABASE_URL for %s from %s?", db.Name, app.Subdomain)); err != nil {
+			if err := confirm(opts, yes, fmt.Sprintf("Remove the variables for %s from %s?", db.Name, app.Subdomain)); err != nil {
 				return err
 			}
 
@@ -485,8 +502,9 @@ func databaseError(err error, db, app string) error {
 	case apiErr.Code == "database_limit_reached":
 		return codeError{exitConflict, apiErr.Detail + ": lillamolnet databases delete <database>"}
 	case apiErr.Code == "env_vars_exist":
-		return codeError{exitConflict, fmt.Sprintf("%s already has DATABASE_URL, for another database. "+
-			"Nothing was changed. Replace it with lillamolnet databases connect %s %s --overwrite", app, db, app)}
+		return codeError{exitConflict, fmt.Sprintf("%s already has %s, for something else. "+
+			"Nothing was changed. Replace them with --overwrite, or choose another name with --as",
+			app, strings.Join(metaStrings(apiErr.Meta["keys"], ""), ", "))}
 	case apiErr.Code == "no_password":
 		return codeError{exitConflict, fmt.Sprintf("the platform has no password stored for %s. "+
 			"Give it a new one, then connect it: lillamolnet databases rotate-password %s", db, db)}

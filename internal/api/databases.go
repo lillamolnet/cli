@@ -120,16 +120,34 @@ func (c *Client) RotateDatabasePassword(ctx context.Context, id string) (Databas
 	return toDatabase(doc.Data), doc.Meta, err
 }
 
-// ConnectDatabase gives the app DATABASE_URL, and returns the keys it set.
-// When the app has DATABASE_URL for another database nothing is changed, and
-// it is an *Error with the code env_vars_exist, unless overwrite is true. A
-// database without a stored password is an *Error with the code no_password.
-func (c *Client) ConnectDatabase(ctx context.Context, id, appID string, overwrite bool) ([]string, error) {
+// ConnectOptions choose the variables that connect sets.
+type ConnectOptions struct {
+	// Overwrite replaces variables that the app has for something else.
+	Overwrite bool
+	// EnvKey is the name of the variable with the URL, DATABASE_URL if empty.
+	EnvKey string
+	// PGVars also sets PGHOST, PGPORT, PGUSER, PGPASSWORD, PGDATABASE and
+	// PGSSLMODE.
+	PGVars bool
+}
+
+// ConnectDatabase gives the app the connection URL, and returns the keys it
+// set. When the app has some of them for something else nothing is changed,
+// and it is an *Error with the code env_vars_exist, unless Overwrite is set.
+// A database without a stored password is an *Error with the code
+// no_password.
+func (c *Client) ConnectDatabase(ctx context.Context, id, appID string, opts ConnectOptions) ([]string, error) {
+	attributes := map[string]any{"overwrite": opts.Overwrite}
+	if opts.EnvKey != "" {
+		attributes["env_key"] = opts.EnvKey
+	}
+	if opts.PGVars {
+		attributes["pg_vars"] = true
+	}
 	var doc document[resource[databaseAttributes], struct {
 		Keys []string `json:"keys"`
 	}]
-	err := c.changeDatabase(ctx, http.MethodPut, []string{"databases", id, "apps", appID},
-		map[string]any{"overwrite": overwrite}, &doc)
+	err := c.changeDatabase(ctx, http.MethodPut, []string{"databases", id, "apps", appID}, attributes, &doc)
 	return doc.Meta.Keys, err
 }
 

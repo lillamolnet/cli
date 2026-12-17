@@ -3291,7 +3291,7 @@
                     "meta": {
                       "properties": {
                         "connection_uri": {
-                          "description": "postgres://user:password@host:port/name?sslmode=require. Give it to your app as DATABASE_URL",
+                          "description": "postgresql://user:password@host:port/name?sslmode=require. Give it to your app as DATABASE_URL",
                           "type": "string"
                         },
                         "password": {
@@ -3454,7 +3454,7 @@
       "delete": {
         "callbacks": {},
         "deprecated": false,
-        "description": "Needs the read, databases:write and env:write scopes. Remove DATABASE_URL from an app that is connected to the database. Takes effect at the next deploy.",
+        "description": "Needs the read, databases:write and env:write scopes. Remove the database's variables from a connected app: the URIs with its user, and the PG variables. Takes effect at the next deploy.",
         "operationId": "disconnect_database",
         "parameters": [
           {
@@ -3491,7 +3491,7 @@
       "put": {
         "callbacks": {},
         "deprecated": false,
-        "description": "Needs the read, databases:write and env:write scopes. Connect a database to an app, by setting DATABASE_URL as a secret. Takes effect at the next deploy. When the app already has DATABASE_URL for another database, nothing is changed and the answer is 409 env_vars_exist, with the name in errors[0].meta.keys. With overwrite it is replaced. A DATABASE_URL for the same database gets the current URI, keeping parameters of its own. A database without a stored password is 409 no_password: give it one with rotate_password.",
+        "description": "Needs the read, databases:write and env:write scopes. Connect a database to an app, by setting its connection URI as a secret, in DATABASE_URL or env_key. With pg_vars, also PGHOST, PGPORT, PGUSER, PGPASSWORD, PGDATABASE and PGSSLMODE, which libpq clients read. The variables set are in meta.keys. Takes effect at the next deploy. When the app already has some of them for something else, nothing is changed and the answer is 409 env_vars_exist, with their names in errors[0].meta.keys. With overwrite they are replaced. Variables for the same database get the current values, and a URI keeps parameters of its own. A database without a stored password is 409 no_password: give it one with rotate_password.",
         "operationId": "connect_database",
         "parameters": [
           {
@@ -3522,9 +3522,19 @@
                     "properties": {
                       "attributes": {
                         "properties": {
+                          "env_key": {
+                            "default": "DATABASE_URL",
+                            "description": "The name of the variable with the connection URI, in capital letters, digits and underscores",
+                            "type": "string"
+                          },
                           "overwrite": {
                             "default": false,
-                            "description": "Replace a DATABASE_URL that the app already has",
+                            "description": "Replace variables that the app already has for something else",
+                            "type": "boolean"
+                          },
+                          "pg_vars": {
+                            "default": false,
+                            "description": "Also set PGHOST, PGPORT, PGUSER, PGPASSWORD, PGDATABASE and PGSSLMODE",
                             "type": "boolean"
                           }
                         },
@@ -3623,7 +3633,7 @@
       "post": {
         "callbacks": {},
         "deprecated": false,
-        "description": "Needs the read and databases:write scopes. Give the database a new password. The old one stops working at once. Connected apps get the new connection URI in DATABASE_URL, keeping parameters of their own, and are listed in meta.updated_apps: deploy them. When apps are connected, env:write is needed too, or the answer is 403 and nothing is changed. The password and the connection URI are in meta, only in this answer.",
+        "description": "Needs the read and databases:write scopes. Give the database a new password. The old one stops working at once. Connected apps get the new connection URI, keeping parameters of their own, and PGPASSWORD when they have it, and are listed in meta.updated_apps: deploy them. When apps are connected, env:write is needed too, or the answer is 403 and nothing is changed. The password and the connection URI are in meta, only in this answer.",
         "operationId": "rotate_database_password",
         "parameters": [
           {
@@ -3657,7 +3667,7 @@
                     "meta": {
                       "properties": {
                         "connection_uri": {
-                          "description": "postgres://user:password@host:port/name?sslmode=require. Give it to your app as DATABASE_URL",
+                          "description": "postgresql://user:password@host:port/name?sslmode=require. Give it to your app as DATABASE_URL",
                           "type": "string"
                         },
                         "password": {

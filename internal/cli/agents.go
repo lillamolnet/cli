@@ -67,15 +67,19 @@ Database:
   A Postgres database for an app, without the URL passing through you:
     lillamolnet databases create <name> --connect <app> --yes
     lillamolnet deploy <app> --wait
-  The app gets DATABASE_URL as a secret, and the URL is never printed. An
-  existing database is connected with databases connect <database> <app>.
-  Both exit with 12 and change nothing when the app has DATABASE_URL for
-  another database. Ask the user before you use --overwrite. An account has
+  The app gets the URL as a secret in DATABASE_URL, and it is never printed.
+  Read the code for the name the app uses: --as DB_URL names it, and
+  --pg-vars also sets PGHOST, PGPORT, PGUSER, PGPASSWORD, PGDATABASE and
+  PGSSLMODE, which psql, psycopg, Node's pg and other libpq clients read
+  without code. The URL starts with postgresql://. An existing database is
+  connected with databases connect <database> <app>, with the same flags.
+  Both exit with 12 and change nothing when the app has one of the variables
+  for something else. Ask the user before you use --overwrite. An account has
   at most 3 databases, and create exits with 12 at the limit. databases
   delete removes everything in it, without a backup.
-  rotate-password gives every connected app the new URL, and they need a
-  deploy. A database created before 2026-12-17 has no stored password, and
-  connect exits with 12 until rotate-password has given it one.
+  rotate-password gives every connected app the new URL and PGPASSWORD, and
+  they need a deploy. A database created before 2026-12-17 has no stored
+  password, and connect exits with 12 until rotate-password has given it one.
   The URL ends in ?sslmode=require, and the server has a certificate from
   Let's Encrypt for the name in it. Node's pg, psql and most other clients
   need nothing more. Ecto ignores sslmode and connects without TLS, which the

@@ -181,6 +181,17 @@ func TestDatabasesConnect(t *testing.T) {
 	}
 }
 
+func TestDatabasesConnectWithNameAndPGVars(t *testing.T) {
+	s := newDatabaseServer(t, answer{200, "database_connected.json"})
+
+	code, _, stderr := runWithAPI(t, s.url, "databases", "connect", "images", "bakery", "--as", "DB_URL", "--pg-vars", "--yes")
+	want := "PUT /" + imagesDBID + "/apps/" + bakeryID +
+		` {"data":{"attributes":{"env_key":"DB_URL","overwrite":false,"pg_vars":true},"type":"database"}}`
+	if code != exitOK || s.made() != want {
+		t.Errorf("exit code = %d, calls %q, stderr %q", code, s.made(), stderr)
+	}
+}
+
 // --yes alone never overwrites.
 func TestDatabasesConnectDoesNotOverwrite(t *testing.T) {
 	s := newDatabaseServer(t, answer{409, "database_env_vars_exist.json"}, answer{200, "database_connected.json"})
