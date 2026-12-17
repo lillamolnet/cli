@@ -1,0 +1,37 @@
+{
+  "data": {
+    "type": "database",
+    "id": "5d1e0c4a-0000-4000-8000-000000000001",
+    "attributes": {
+      "name": "sp_p_images",
+      "status": "ready",
+      "host": "db-1.lillamolnet.se",
+      "port": 6432,
+      "username": "sp_u_4f2a9c1e",
+      "sslmode": "require",
+      "size_bytes": null,
+      "size_measured_at": null,
+      "storage_limit_mb": 5120,
+      "rotated_at": "2026-12-16T20:05:00Z",
+      "inserted_at": "2026-12-10T09:30:00Z",
+      "updated_at": "2026-12-16T20:05:00Z"
+    },
+    "relationships": {},
+    "links": {},
+    "meta": {}
+  },
+  "meta": {
+    "app": {
+      "id": "fdf37127-5906-4c4c-9005-4da8cf355adb",
+      "name": "Bakery",
+      "subdomain": "bakery"
+    },
+    "keys": [
+      "DATABASE_URL"
+    ],
+    "takes_effect": "next_deploy"
+  },
+  "jsonapi": {
+    "version": "1.0"
+  }
+}

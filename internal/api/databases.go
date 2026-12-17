@@ -19,8 +19,9 @@ const (
 // while the client waits.
 const databaseTimeout = 2 * time.Minute
 
-// Database is a Postgres database. Its password is not stored, and is only in
-// the answers when it is created and when the password is changed.
+// Database is a Postgres database. Its password is stored encrypted, so that
+// apps can be connected, and is only in the answers when it is created and
+// when the password is changed.
 type Database struct {
 	ID       string
 	Name     string
@@ -43,6 +44,9 @@ type Database struct {
 type DatabaseSecret struct {
 	Password      string `json:"password"`
 	ConnectionURI string `json:"connection_uri"`
+	// UpdatedApps are the connected apps that got the new URL, after a new
+	// password. They use it after their next deploy.
+	UpdatedApps []AppRef `json:"updated_apps"`
 }
 
 type databaseAttributes struct {
@@ -108,11 +112,34 @@ func (c *Client) DeleteDatabase(ctx context.Context, id string) error {
 }
 
 // RotateDatabasePassword gives the database a new password, and returns it.
-// The old one stops working at once.
+// The old one stops working at once. Connected apps get the new URL, and are
+// in the secret's UpdatedApps.
 func (c *Client) RotateDatabasePassword(ctx context.Context, id string) (Database, DatabaseSecret, error) {
 	var doc document[resource[databaseAttributes], DatabaseSecret]
 	err := c.changeDatabase(ctx, http.MethodPost, []string{"databases", id, "rotate_password"}, nil, &doc)
 	return toDatabase(doc.Data), doc.Meta, err
+}
+
+// ConnectDatabase gives the app DATABASE_URL, and returns the keys it set.
+// When the app has DATABASE_URL for another database nothing is changed, and
+// it is an *Error with the code env_vars_exist, unless overwrite is true. A
+// database without a stored password is an *Error with the code no_password.
+func (c *Client) ConnectDatabase(ctx context.Context, id, appID string, overwrite bool) ([]string, error) {
+	var doc document[resource[databaseAttributes], struct {
+		Keys []string `json:"keys"`
+	}]
+	err := c.changeDatabase(ctx, http.MethodPut, []string{"databases", id, "apps", appID},
+		map[string]any{"overwrite": overwrite}, &doc)
+	return doc.Meta.Keys, err
+}
+
+// DisconnectDatabase removes DATABASE_URL from a connected app.
+func (c *Client) DisconnectDatabase(ctx context.Context, id, appID string) error {
+	_, err := c.fetch(ctx, request{
+		method: http.MethodDelete, path: []string{"databases", id, "apps", appID}, accept: mediaType,
+		limit: maxDocumentSize, timeout: databaseTimeout,
+	})
+	return err
 }
 
 func (c *Client) changeDatabase(ctx context.Context, method string, path []string, attributes map[string]any, out any) error {

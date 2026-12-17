@@ -26,8 +26,12 @@ func newDatabaseServer(t *testing.T, answers ...answer) *databaseServer {
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/vnd.api+json")
-		if r.Method == http.MethodGet && r.URL.Path == "/api/v1/databases" {
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/databases":
 			_, _ = w.Write([]byte(fixture(t, "databases.json")))
+			return
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/apps":
+			_, _ = w.Write([]byte(fixture(t, "apps_for_status.json")))
 			return
 		}
 
@@ -150,8 +154,79 @@ func TestDatabasesRotatePassword(t *testing.T) {
 		t.Errorf("exit code = %d, calls %q, stderr %q", code, s.made(), stderr)
 	}
 	if !strings.HasPrefix(stdout, "postgres://") || !strings.Contains(stdout, "new-s3cret") ||
-		!strings.Contains(stderr, "need the new URL and a deploy") {
+		!strings.Contains(stderr, "bakery got the new URL") || !strings.Contains(stderr, "lillamolnet deploy bakery") {
 		t.Errorf("stdout %q, stderr %q", stdout, stderr)
+	}
+
+	_, stdout, _ = runWithAPI(t, s.url, "databases", "rotate-password", "images", "--yes", "--json")
+	var out struct {
+		UpdatedApps []string `json:"updated_apps"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &out); err != nil || len(out.UpdatedApps) != 1 || out.UpdatedApps[0] != "bakery" {
+		t.Errorf("--json: %q", stdout)
+	}
+}
+
+// control_plane 070: the URL never leaves the platform.
+func TestDatabasesConnect(t *testing.T) {
+	s := newDatabaseServer(t, answer{200, "database_connected.json"})
+
+	code, stdout, stderr := runWithAPI(t, s.url, "databases", "connect", "images", "bakery", "--yes")
+	if code != exitOK || s.made() != "PUT /"+imagesDBID+"/apps/"+bakeryID+` {"data":{"attributes":{"overwrite":false},"type":"database"}}` {
+		t.Errorf("exit code = %d, calls %q, stderr %q", code, s.made(), stderr)
+	}
+	if !strings.Contains(stdout, "DATABASE_URL") || !strings.Contains(stdout, "lillamolnet deploy bakery") ||
+		strings.Contains(stdout+stderr, "postgres://") {
+		t.Errorf("stdout = %q", stdout)
+	}
+}
+
+// --yes alone never overwrites.
+func TestDatabasesConnectDoesNotOverwrite(t *testing.T) {
+	s := newDatabaseServer(t, answer{409, "database_env_vars_exist.json"}, answer{200, "database_connected.json"})
+
+	code, _, stderr := runWithAPI(t, s.url, "databases", "connect", "images", "bakery", "--yes")
+	if code != exitConflict || !strings.Contains(stderr, "--overwrite") || strings.Contains(s.made(), "true") {
+		t.Errorf("exit code = %d, stderr %q, calls %q", code, stderr, s.made())
+	}
+
+	code, _, _ = runWithAPI(t, s.url, "databases", "connect", "images", "bakery", "--overwrite", "--yes")
+	if code != exitOK || !strings.Contains(s.made(), `"overwrite":true`) {
+		t.Errorf("exit code = %d, calls %q", code, s.made())
+	}
+}
+
+func TestDatabasesConnectWithoutPassword(t *testing.T) {
+	s := newDatabaseServer(t, answer{409, "database_no_password.json"})
+
+	code, _, stderr := runWithAPI(t, s.url, "databases", "connect", "images", "bakery", "--yes")
+	if code != exitConflict || !strings.Contains(stderr, "lillamolnet databases rotate-password sp_p_images") {
+		t.Errorf("exit code = %d, stderr %q", code, stderr)
+	}
+}
+
+func TestDatabasesCreateAndConnect(t *testing.T) {
+	s := newDatabaseServer(t, answer{201, "database_created.json"}, answer{200, "database_connected.json"})
+
+	code, stdout, stderr := runWithAPI(t, s.url, "databases", "create", "photos", "--connect", "bakery", "--yes")
+	if code != exitOK || strings.Count(s.made(), "\n") != 1 || !strings.Contains(s.made(), "PUT /") {
+		t.Errorf("exit code = %d, calls %q, stderr %q", code, s.made(), stderr)
+	}
+	if strings.Contains(stdout+stderr, "postgres://") || !strings.Contains(stdout, "Connected") {
+		t.Errorf("stdout %q, stderr %q", stdout, stderr)
+	}
+}
+
+func TestDatabasesDisconnect(t *testing.T) {
+	s := newDatabaseServer(t, answer{204, ""}, answer{404, ""})
+
+	code, _, _ := runWithAPI(t, s.url, "databases", "disconnect", "images", "bakery", "--yes")
+	if code != exitOK || s.made() != "DELETE /"+imagesDBID+"/apps/"+bakeryID {
+		t.Errorf("exit code = %d, calls %q", code, s.made())
+	}
+	code, _, stderr := runWithAPI(t, s.url, "databases", "disconnect", "images", "bakery", "--yes")
+	if code != exitNotFound || !strings.Contains(stderr, "not connected") {
+		t.Errorf("exit code = %d, stderr %q", code, stderr)
 	}
 }
 

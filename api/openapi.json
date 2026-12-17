@@ -3295,7 +3295,7 @@
                           "type": "string"
                         },
                         "password": {
-                          "description": "The password. It is not stored, and is shown only here",
+                          "description": "The password. It is stored encrypted, and is shown only here",
                           "type": "string"
                         }
                       },
@@ -3450,11 +3450,180 @@
         ]
       }
     },
+    "/api/v1/databases/{id}/apps/{app_id}": {
+      "delete": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "Needs the read, databases:write and env:write scopes. Remove DATABASE_URL from an app that is connected to the database. Takes effect at the next deploy.",
+        "operationId": "disconnect_database",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Disconnected"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "database"
+        ]
+      },
+      "put": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "Needs the read, databases:write and env:write scopes. Connect a database to an app, by setting DATABASE_URL as a secret. Takes effect at the next deploy. When the app already has DATABASE_URL for another database, nothing is changed and the answer is 409 env_vars_exist, with the name in errors[0].meta.keys. With overwrite it is replaced. A DATABASE_URL for the same database gets the current URI, keeping parameters of its own. A database without a stored password is 409 no_password: give it one with rotate_password.",
+        "operationId": "connect_database",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "attributes": {
+                        "properties": {
+                          "overwrite": {
+                            "default": false,
+                            "description": "Replace a DATABASE_URL that the app already has",
+                            "type": "boolean"
+                          }
+                        },
+                        "type": "object"
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/database"
+                    },
+                    "jsonapi": {
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "meta": {
+                      "properties": {
+                        "app": {
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "subdomain": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "subdomain"
+                          ],
+                          "type": "object"
+                        },
+                        "keys": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "takes_effect": {
+                          "enum": [
+                            "next_deploy"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "app",
+                        "keys",
+                        "takes_effect"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The database and the app"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "database"
+        ]
+      }
+    },
     "/api/v1/databases/{id}/rotate_password": {
       "post": {
         "callbacks": {},
         "deprecated": false,
-        "description": "Needs the read and databases:write scopes. Give the database a new password. The old one stops working at once, so apps that use it need the new connection URI and a deploy. The password and the connection URI are in meta, only in this answer.",
+        "description": "Needs the read and databases:write scopes. Give the database a new password. The old one stops working at once. Connected apps get the new connection URI in DATABASE_URL, keeping parameters of their own, and are listed in meta.updated_apps: deploy them. When apps are connected, env:write is needed too, or the answer is 403 and nothing is changed. The password and the connection URI are in meta, only in this answer.",
         "operationId": "rotate_database_password",
         "parameters": [
           {
@@ -3492,8 +3661,36 @@
                           "type": "string"
                         },
                         "password": {
-                          "description": "The password. It is not stored, and is shown only here",
+                          "description": "The password. It is stored encrypted, and is shown only here",
                           "type": "string"
+                        },
+                        "takes_effect": {
+                          "enum": [
+                            "next_deploy"
+                          ],
+                          "type": "string"
+                        },
+                        "updated_apps": {
+                          "items": {
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "subdomain": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "subdomain"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
                         }
                       },
                       "required": [
@@ -3511,7 +3708,7 @@
                 }
               }
             },
-            "description": "The database, with its new password"
+            "description": "The database, with its new password, and the apps that got it"
           },
           "default": {
             "$ref": "#/components/responses/errors"

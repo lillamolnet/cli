@@ -18,6 +18,7 @@ func TestDatabaseFixturesFollowSpec(t *testing.T) {
 		{"GET", "/api/v1/databases", 200, "databases.json"},
 		{"POST", "/api/v1/databases", 201, "database_created.json"},
 		{"POST", "/api/v1/databases/{id}/rotate_password", 200, "database_rotated.json"},
+		{"PUT", "/api/v1/databases/{id}/apps/{app_id}", 200, "database_connected.json"},
 	} {
 		assertFollowsSpecFor(t, tc.method, tc.path, tc.status, readFixture(t, tc.fixture))
 	}
@@ -74,6 +75,27 @@ func TestDatabaseChanges(t *testing.T) {
 				return s.Password, err
 			},
 			"POST /api/v1/databases/d1/rotate_password", ""},
+		{"rotate names the updated apps", 200, "database_rotated.json",
+			func(c *Client) (string, error) {
+				_, s, err := c.RotateDatabasePassword(ctx, "d1")
+				if len(s.UpdatedApps) != 1 {
+					return "", errors.New("no updated apps")
+				}
+				return s.UpdatedApps[0].Subdomain, err
+			},
+			"POST /api/v1/databases/d1/rotate_password", ""},
+		{"connect", 200, "database_connected.json",
+			func(c *Client) (string, error) {
+				keys, err := c.ConnectDatabase(ctx, "d1", "a1", false)
+				if len(keys) != 1 {
+					return "", errors.New("no keys")
+				}
+				return keys[0], err
+			},
+			"PUT /api/v1/databases/d1/apps/a1", `{"data":{"attributes":{"overwrite":false},"type":"database"}}`},
+		{"disconnect", 204, "",
+			func(c *Client) (string, error) { return "", c.DisconnectDatabase(ctx, "d1", "a1") },
+			"DELETE /api/v1/databases/d1/apps/a1", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var request string

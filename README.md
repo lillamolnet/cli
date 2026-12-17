@@ -57,8 +57,10 @@ it: `my-blog` for `https://my-blog.lillamolnet.se`. Its id or name works too.
 | `lillamolnet env set <app> KEY=VALUE` | Sets a variable, or rotates a secret one. The value can also come on stdin. Takes effect at the next deploy |
 | `lillamolnet env unset <app> KEY` | Removes a variable. Takes effect at the next deploy |
 | `lillamolnet databases` | Lists your Postgres databases, newest first, with their size and limit |
-| `lillamolnet databases create [name]` | Creates a Postgres database on a server the platform chooses, and prints the connection URL once, alone on stdout, so that it can be piped to `env set` |
-| `lillamolnet databases rotate-password <database>` | Gives a database a new password, and prints the new connection URL once. The old one stops working at once |
+| `lillamolnet databases create [name]` | Creates a Postgres database on a server the platform chooses, and prints the connection URL once, alone on stdout, so that it can be piped to `env set`. `--connect <app>` gives the app `DATABASE_URL` instead, and prints no URL |
+| `lillamolnet databases connect <database> <app>` | Gives the app `DATABASE_URL` as a secret, without printing it. It does not replace a `DATABASE_URL` for another database unless `--overwrite` is given |
+| `lillamolnet databases disconnect <database> <app>` | Removes `DATABASE_URL` from a connected app |
+| `lillamolnet databases rotate-password <database>` | Gives a database a new password, and prints the new connection URL once. The old one stops working at once, and connected apps get the new URL |
 | `lillamolnet databases delete <database>` | Deletes a database and everything in it, at once. This cannot be undone |
 | `lillamolnet buckets` | Lists your buckets, private S3-compatible storage for files, newest first |
 | `lillamolnet buckets create <name>` | Creates a bucket. `--wait` waits until it is ready, for at most `--timeout` (default 2m) |
@@ -100,7 +102,8 @@ since logs may contain personal data, and also `read` unless you give the
 app's id. `env set` and `env unset` need `read` and `env:write`. `apps create`, `apps set` and `apps delete` need `read`
 and `apps:write`. Changes to buckets need `read` and `storage:write`, and `buckets connect`,
 `disconnect` and `rotate-key` also `env:write`. Changes to databases need `read` and
-`databases:write`. `read` is enough for the other commands. A key from before
+`databases:write`, and `databases connect`, `disconnect` and `create --connect` also
+`env:write`, as does `rotate-password` when apps are connected. `read` is enough for the other commands. A key from before
 `storage:write` or `databases:write` existed does not have it. Run `lillamolnet login` again.
 
 ## Output
@@ -144,6 +147,9 @@ straight to an app:
 ```sh
 lillamolnet databases create images --yes | lillamolnet env set myapp DATABASE_URL --yes
 ```
+
+`databases create --connect myapp` and `databases connect` do the same without the URL
+leaving the platform.
 
 `buckets key create` prints a key. With `--rclone` it can go straight to the file:
 
@@ -340,8 +346,12 @@ how large the database may grow. The password is never in it.
 
 `databases create --json` and `databases rotate-password --json` give one
 database with `password` and `connection_uri` as well, the only time they are
-shown. `databases delete --json` gives `{"database", "result"}`, where `result`
-is `deleted`.
+shown. `rotate-password --json` also has `updated_apps`, the subdomains of the
+connected apps that got the new URL. `databases delete --json` gives
+`{"database", "result"}`, where `result` is `deleted`. `databases connect --json`,
+`disconnect --json` and `create --connect --json` give `{"database", "app",
+"result", "keys", "takes_effect"}`, where `result` is `connected` or `disconnected`
+and `takes_effect` is `next_deploy`.
 
 `buckets --json` is an array of buckets, newest first, and
 `buckets create --json` one of them. `status` is `creating`, `ready`, `deleting`
@@ -406,7 +416,7 @@ in the same format as `apps --json`. `result` is `stopped`, `started`,
 | 9 | `deploy --wait` and `buckets create --wait`: gave up waiting after `--timeout`. The work goes on |
 | 10 | `deploy`: a build of the app is already queued or running, so no new one was started |
 | 11 | `check`: a check failed |
-| 12 | `apps create`: the subdomain is taken, and the error names a free one. `env set`: a secret variable cannot become plain. `databases create`: the account has as many databases as it may. `buckets`: the app already has the variables, the bucket is connected or not ready, or it already has a key of your own |
+| 12 | `apps create`: the subdomain is taken, and the error names a free one. `env set`: a secret variable cannot become plain. `databases create`: the account has as many databases as it may. `databases connect` and `create --connect`: the app has `DATABASE_URL` for another database, the database has no stored password, or it is not ready. `buckets`: the app already has the variables, the bucket is connected or not ready, or it already has a key of your own |
 
 ## Repository requirements
 
@@ -493,8 +503,9 @@ Scopes:
   apps:write     apps create, apps set and apps delete, together with read
   storage:write  changes to buckets, together with read. buckets connect,
                  disconnect and rotate-key also need env:write
-  databases:write  databases create, delete and rotate-password, together
-                 with read
+  databases:write  changes to databases, together with read. databases
+                 connect, disconnect and create --connect also need env:write,
+                 and so does rotate-password when apps are connected
   Exit code 4 means the key lacks one. The user creates a new key with
   lillamolnet login.
 
@@ -520,23 +531,26 @@ New app:
 
 Database:
   A Postgres database for an app, without the URL passing through you:
-    lillamolnet databases create <name> --yes | lillamolnet env set <app> DATABASE_URL --yes
+    lillamolnet databases create <name> --connect <app> --yes
     lillamolnet deploy <app> --wait
-  create prints the connection URL alone on stdout, once. It cannot be shown
-  again. An account has at most 3 databases, and create exits with 12 at the
-  limit. databases delete removes everything in it, without a backup.
+  The app gets DATABASE_URL as a secret, and the URL is never printed. An
+  existing database is connected with databases connect <database> <app>.
+  Both exit with 12 and change nothing when the app has DATABASE_URL for
+  another database. Ask the user before you use --overwrite. An account has
+  at most 3 databases, and create exits with 12 at the limit. databases
+  delete removes everything in it, without a backup.
+  rotate-password gives every connected app the new URL, and they need a
+  deploy. A database created before 2026-12-17 has no stored password, and
+  connect exits with 12 until rotate-password has given it one.
   The URL ends in ?sslmode=require, and the server has a certificate from
   Let's Encrypt for the name in it. Node's pg, psql and most other clients
   need nothing more. Ecto ignores sslmode and connects without TLS, which the
   server refuses. Without changing the code, give the app the URL with
-  ssl=true added, which Ecto reads:
+  ssl=true added, which Ecto reads, instead of --connect:
     lillamolnet databases create <name> --yes \
       | sed 's/$/\&ssl=true/' \
       | lillamolnet env set <app> DATABASE_URL --yes
-  Only the app reads its DATABASE_URL, so other clients are not affected.
-  A database created before 2026-12-17 has an IP address in its URL, which
-  Node's pg refuses. rotate-password gives it a URL with the name, and the old
-  password stops working at once.
+  The app still counts as connected, and rotate-password keeps ssl=true.
 
 Files:
   An app's disk is replaced at every deploy. Uploads belong in a bucket:

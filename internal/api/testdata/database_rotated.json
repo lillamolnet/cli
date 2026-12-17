@@ -22,7 +22,15 @@
   },
   "meta": {
     "password": "new-s3cret-password-0123456789abcdef",
-    "connection_uri": "postgres://sp_u_4f2a9c1e:new-s3cret-password-0123456789abcdef@db-1.lillamolnet.se:6432/sp_p_images?sslmode=require"
+    "connection_uri": "postgres://sp_u_4f2a9c1e:new-s3cret-password-0123456789abcdef@db-1.lillamolnet.se:6432/sp_p_images?sslmode=require",
+    "updated_apps": [
+      {
+        "id": "fdf37127-5906-4c4c-9005-4da8cf355adb",
+        "name": "Bakery",
+        "subdomain": "bakery"
+      }
+    ],
+    "takes_effect": "next_deploy"
   },
   "jsonapi": {
     "version": "1.0"

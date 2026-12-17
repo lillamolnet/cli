@@ -39,6 +39,9 @@ type newDatabaseJSON struct {
 	databaseJSON
 	Password      string `json:"password"`
 	ConnectionURI string `json:"connection_uri"`
+	// UpdatedApps is only in rotate-password's output: the connected apps
+	// that got the new URL, by subdomain.
+	UpdatedApps *[]string `json:"updated_apps,omitempty"`
 }
 
 // databaseChangeJSON is the --json output of delete.
@@ -47,8 +50,19 @@ type databaseChangeJSON struct {
 	Result   string `json:"result"`
 }
 
+// databaseAppJSON is the --json output of connect, disconnect and create
+// with --connect.
+type databaseAppJSON struct {
+	Database    string   `json:"database"`
+	App         string   `json:"app"`
+	Result      string   `json:"result"`
+	Keys        []string `json:"keys"`
+	TakesEffect string   `json:"takes_effect"`
+}
+
 const (
-	databaseScopes = "read,databases:write"
+	databaseScopes    = "read,databases:write"
+	databaseEnvScopes = "read,databases:write,env:write"
 
 	// The prefix the platform gives every database name.
 	databaseNamePrefix = "sp_p_"
@@ -65,7 +79,7 @@ func newDatabasesCommand(opts *options) *cobra.Command {
 	cmd := &cobra.Command{
 		Use: "databases",
 		Example: "  lillamolnet databases\n" +
-			"  lillamolnet databases create images --yes | lillamolnet env set my-blog DATABASE_URL --yes",
+			"  lillamolnet databases create images --connect my-blog --yes",
 		Annotations: map[string]string{scopeAnnotation: "read"},
 		Short:       "List, create and delete Postgres databases",
 		Long: "List your Postgres databases, newest first. The platform chooses the server, and\n" +
@@ -110,22 +124,28 @@ func newDatabasesCommand(opts *options) *cobra.Command {
 	}
 
 	cmd.AddCommand(newDatabasesCreateCommand(opts), newDatabasesDeleteCommand(opts),
+		newDatabasesConnectCommand(opts), newDatabasesDisconnectCommand(opts),
 		newDatabasesRotatePasswordCommand(opts))
 	return cmd
 }
 
 func newDatabasesCreateCommand(opts *options) *cobra.Command {
 	var yes bool
+	var connectApp string
 
 	cmd := &cobra.Command{
 		Use: "create [name]",
-		Example: "  lillamolnet databases create images --yes | lillamolnet env set my-blog DATABASE_URL --yes\n" +
+		Example: "  lillamolnet databases create images --connect my-blog --yes\n" +
 			"  lillamolnet databases create images --yes --json",
 		Annotations: map[string]string{scopeAnnotation: databaseScopes},
 		Short:       "Create a Postgres database",
 		Long: "Create a Postgres database. The name gets the prefix sp_p_, in lowercase letters,\n" +
 			"digits and underscores, and without a name it is random. It takes a few seconds.\n\n" +
-			secretOnStdout + "\n\n" +
+			"--connect gives an app DATABASE_URL, as databases connect does, and the URL is\n" +
+			"not printed. It needs the env:write scope too. When the app already has\n" +
+			"DATABASE_URL for another database, the database is created but not connected,\n" +
+			"and the command exits with 12.\n\n" +
+			"Without --connect, " + lowerFirst(secretOnStdout) + "\n\n" +
 			"  lillamolnet databases create images --yes | lillamolnet env set my-blog DATABASE_URL --yes\n\n" +
 			"The URL ends in ?sslmode=require, with a certificate from Let's Encrypt. Ecto\n" +
 			"ignores sslmode and needs ssl=true added to the URL: lillamolnet help agents\n" +
@@ -145,9 +165,18 @@ func newDatabasesCreateCommand(opts *options) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			var app api.App
+			if connectApp != "" {
+				if app, err = resolveApp(cmd.Context(), client, connectApp); err != nil {
+					return err
+				}
+			}
 			question := "Create a database?"
 			if name != "" {
 				question = fmt.Sprintf("Create the database %s?", name)
+			}
+			if connectApp != "" {
+				question = strings.TrimSuffix(question, "?") + fmt.Sprintf(", and connect it to %s?", app.Subdomain)
 			}
 			if err := confirm(opts, yes, question); err != nil {
 				return err
@@ -156,13 +185,145 @@ func newDatabasesCreateCommand(opts *options) *cobra.Command {
 			fmt.Fprintln(opts.stderr, "Creating the database")
 			db, secret, err := client.CreateDatabase(cmd.Context(), name)
 			if err != nil {
-				return databaseError(err)
+				return databaseError(err, "", "")
 			}
-			return printSecret(opts, db, secret, fmt.Sprintf("Created %s.", db.Name))
+			if connectApp == "" {
+				return printSecret(opts, db, secret, fmt.Sprintf("Created %s.", db.Name))
+			}
+
+			fmt.Fprintf(opts.stderr, "Created %s.\n", db.Name)
+			keys, err := client.ConnectDatabase(cmd.Context(), db.ID, app.ID, false)
+			if err != nil {
+				return databaseError(err, db.Name, app.Subdomain)
+			}
+			return printConnected(opts, db, app, keys)
+		},
+	}
+	cmd.Flags().StringVar(&connectApp, "connect", "", "give this app DATABASE_URL")
+	addYes(cmd, &yes)
+	return cmd
+}
+
+func newDatabasesConnectCommand(opts *options) *cobra.Command {
+	var yes, overwrite bool
+
+	cmd := &cobra.Command{
+		Use: "connect <database> <app>",
+		Example: "  lillamolnet databases connect sp_p_images my-blog --yes\n" +
+			"  lillamolnet databases connect sp_p_images my-blog --overwrite --yes",
+		Annotations: map[string]string{scopeAnnotation: databaseEnvScopes},
+		Short:       "Connect a database to an app, by setting DATABASE_URL",
+		Long: "Connect a database to an app. The app gets DATABASE_URL as a secret, and the URL\n" +
+			"is never printed. It takes effect at the next deploy. A new password from\n" +
+			"rotate-password reaches every connected app by itself.\n\n" +
+			"When the app already has DATABASE_URL for another database, nothing is changed,\n" +
+			"and the command exits with 12. --overwrite replaces it, and the old value is\n" +
+			"gone. --yes does not. A DATABASE_URL for the same database gets the current URL,\n" +
+			"and keeps parameters of its own, such as ssl=true.\n\n" +
+			"A database created before 2026-12-17 has no stored password, and exits with 12:\n" +
+			"give it one with rotate-password first.\n\n" + askHelp,
+		Args: databaseAndApp,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client, db, app, err := databaseAndAppFor(cmd, opts, args)
+			if err != nil {
+				return err
+			}
+
+			question := fmt.Sprintf("Connect %s to %s?", db.Name, app.Subdomain)
+			if overwrite {
+				question = fmt.Sprintf("Connect %s to %s, and replace the DATABASE_URL it already has?", db.Name, app.Subdomain)
+			}
+			if err := confirm(opts, yes, question); err != nil {
+				return err
+			}
+
+			keys, err := client.ConnectDatabase(cmd.Context(), db.ID, app.ID, overwrite)
+			if err != nil {
+				return databaseError(err, db.Name, app.Subdomain)
+			}
+			return printConnected(opts, db, app, keys)
+		},
+	}
+	cmd.Flags().BoolVar(&overwrite, "overwrite", false, "replace a DATABASE_URL that the app already has")
+	addYes(cmd, &yes)
+	return cmd
+}
+
+func newDatabasesDisconnectCommand(opts *options) *cobra.Command {
+	var yes bool
+
+	cmd := &cobra.Command{
+		Use:         "disconnect <database> <app>",
+		Example:     "  lillamolnet databases disconnect sp_p_images my-blog --yes",
+		Annotations: map[string]string{scopeAnnotation: databaseEnvScopes},
+		Short:       "Remove a database's DATABASE_URL from an app",
+		Long: "Remove DATABASE_URL from an app that is connected to the database. The database\n" +
+			"and its data are kept. It takes effect at the next deploy.\n\n" + askHelp,
+		Args: databaseAndApp,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client, db, app, err := databaseAndAppFor(cmd, opts, args)
+			if err != nil {
+				return err
+			}
+			if err := confirm(opts, yes, fmt.Sprintf("Remove DATABASE_URL for %s from %s?", db.Name, app.Subdomain)); err != nil {
+				return err
+			}
+
+			err = client.DisconnectDatabase(cmd.Context(), db.ID, app.ID)
+			if api.IsStatus(err, http.StatusNotFound) {
+				return notFoundError{fmt.Sprintf("%s is not connected to %s", db.Name, app.Subdomain)}
+			}
+			if err != nil {
+				return databaseError(err, db.Name, app.Subdomain)
+			}
+
+			if opts.json {
+				return json.NewEncoder(opts.stdout).Encode(databaseAppJSON{
+					Database: db.Name, App: app.Subdomain, Result: "disconnected", Keys: []string{}, TakesEffect: "next_deploy",
+				})
+			}
+			_, err = fmt.Fprintf(opts.stdout, "Disconnected %s from %s. It takes effect at the next deploy: lillamolnet deploy %s\n",
+				db.Name, app.Subdomain, app.Subdomain)
+			return err
 		},
 	}
 	addYes(cmd, &yes)
 	return cmd
+}
+
+func printConnected(opts *options, db api.Database, app api.App, keys []string) error {
+	if opts.json {
+		return json.NewEncoder(opts.stdout).Encode(databaseAppJSON{
+			Database: db.Name, App: app.Subdomain, Result: "connected", Keys: keys, TakesEffect: "next_deploy",
+		})
+	}
+	_, err := fmt.Fprintf(opts.stdout, "Connected %s to %s, which got %s.\n"+
+		"It takes effect at the next deploy: lillamolnet deploy %s\n",
+		db.Name, app.Subdomain, strings.Join(keys, ", "), app.Subdomain)
+	return err
+}
+
+func databaseAndApp(cmd *cobra.Command, args []string) error {
+	if len(args) != 2 {
+		return usageError{fmt.Errorf("%s needs a database and an app, got %d arguments", cmd.CommandPath(), len(args))}
+	}
+	return nil
+}
+
+func databaseAndAppFor(cmd *cobra.Command, opts *options, args []string) (*api.Client, api.Database, api.App, error) {
+	client, db, err := databaseFor(cmd, opts, args[0])
+	if err != nil {
+		return nil, api.Database{}, api.App{}, err
+	}
+	app, err := resolveApp(cmd.Context(), client, args[1])
+	return client, db, app, err
+}
+
+func lowerFirst(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToLower(s[:1]) + s[1:]
 }
 
 func newDatabasesDeleteCommand(opts *options) *cobra.Command {
@@ -186,7 +347,7 @@ func newDatabasesDeleteCommand(opts *options) *cobra.Command {
 				return err
 			}
 			if err := client.DeleteDatabase(cmd.Context(), db.ID); err != nil {
-				return databaseError(err)
+				return databaseError(err, db.Name, "")
 			}
 
 			if opts.json {
@@ -205,19 +366,18 @@ func newDatabasesRotatePasswordCommand(opts *options) *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:         "rotate-password <database>",
-		Example:     "  lillamolnet databases rotate-password sp_p_images --yes | lillamolnet env set my-blog DATABASE_URL --yes",
+		Example:     "  lillamolnet databases rotate-password sp_p_images --yes > /dev/null",
 		Annotations: map[string]string{scopeAnnotation: databaseScopes},
 		Short:       "Give a database a new password",
-		Long: "Give a database a new password. The old one stops working at once, so apps that\n" +
-			"use it need the new URL and a deploy.\n\n" +
+		Long: "Give a database a new password. The old one stops working at once. Connected\n" +
+			"apps, those whose DATABASE_URL has the database's user, get the new URL, with\n" +
+			"parameters of their own such as ssl=true kept. They are named on stderr, and\n" +
+			"need a deploy. With connected apps, the env:write scope is needed too.\n\n" +
 			secretOnStdout + "\n\n" +
-			"  lillamolnet databases rotate-password sp_p_images --yes | lillamolnet env set my-blog DATABASE_URL --yes\n\n" +
+			"  lillamolnet databases rotate-password sp_p_images --yes > /dev/null\n\n" +
 			"The new URL has the server's name, also for a database created before\n" +
-			"2026-12-17 with an IP address. An Ecto app needs ssl=true added again, as when\n" +
-			"the database was created:\n\n" +
-			"  lillamolnet databases rotate-password sp_p_images --yes \\\n" +
-			"    | sed 's/$/\\&ssl=true/' \\\n" +
-			"    | lillamolnet env set my-blog DATABASE_URL --yes\n\n" +
+			"2026-12-17 with an IP address, and the password is stored, so that apps can\n" +
+			"be connected with databases connect.\n\n" +
 			askHelp,
 		Args: exactlyOne("database"),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -225,16 +385,31 @@ func newDatabasesRotatePasswordCommand(opts *options) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			question := fmt.Sprintf("Give %s a new password? Apps that use the old one stop working.", db.Name)
+			question := fmt.Sprintf("Give %s a new password? Connected apps get it, and stop working until they are deployed.", db.Name)
 			if err := confirm(opts, yes, question); err != nil {
 				return err
 			}
+			name := db.Name
 			db, secret, err := client.RotateDatabasePassword(cmd.Context(), db.ID)
 			if err != nil {
-				return databaseError(err)
+				return databaseError(err, name, "")
 			}
-			return printSecret(opts, db, secret,
-				fmt.Sprintf("%s has a new password. Apps that use it need the new URL and a deploy.", db.Name))
+			apps := make([]string, 0, len(secret.UpdatedApps))
+			for _, a := range secret.UpdatedApps {
+				apps = append(apps, a.Subdomain)
+			}
+			if opts.json {
+				return json.NewEncoder(opts.stdout).Encode(newDatabaseJSON{
+					databaseJSON: toDatabaseJSON(db), Password: secret.Password, ConnectionURI: secret.ConnectionURI,
+					UpdatedApps: &apps,
+				})
+			}
+			done := fmt.Sprintf("%s has a new password. No apps are connected to it.", db.Name)
+			if len(apps) > 0 {
+				done = fmt.Sprintf("%s has a new password, and %s got the new URL. Deploy them: lillamolnet deploy %s.",
+					db.Name, strings.Join(apps, ", "), apps[0])
+			}
+			return printSecret(opts, db, secret, done)
 		},
 	}
 	addYes(cmd, &yes)
@@ -299,8 +474,9 @@ func databaseName(name string) string {
 	return name
 }
 
-// databaseError explains why the API refused a change, and what to do.
-func databaseError(err error) error {
+// databaseError explains why the API refused a change, and what to do. db and
+// app name what the command was about, when it is known.
+func databaseError(err error, db, app string) error {
 	var apiErr *api.Error
 	if !errors.As(err, &apiErr) {
 		return err
@@ -308,6 +484,14 @@ func databaseError(err error) error {
 	switch {
 	case apiErr.Code == "database_limit_reached":
 		return codeError{exitConflict, apiErr.Detail + ": lillamolnet databases delete <database>"}
+	case apiErr.Code == "env_vars_exist":
+		return codeError{exitConflict, fmt.Sprintf("%s already has DATABASE_URL, for another database. "+
+			"Nothing was changed. Replace it with lillamolnet databases connect %s %s --overwrite", app, db, app)}
+	case apiErr.Code == "no_password":
+		return codeError{exitConflict, fmt.Sprintf("the platform has no password stored for %s. "+
+			"Give it a new one, then connect it: lillamolnet databases rotate-password %s", db, db)}
+	case apiErr.Code == "database_not_ready":
+		return codeError{exitConflict, fmt.Sprintf("%s is not ready. See its status: lillamolnet databases", db)}
 	case apiErr.Status == http.StatusUnprocessableEntity:
 		return usageError{errors.New(strings.TrimSpace(apiErr.Detail))}
 	}

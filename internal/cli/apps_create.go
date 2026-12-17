@@ -41,7 +41,7 @@ func newAppsCreateCommand(opts *options) *cobra.Command {
 			"The app is not deployed. Next, give it the variables its code reads, then check\n" +
 			"and deploy it:\n\n" +
 			"  lillamolnet env set <app> KEY=VALUE\n" +
-			"  lillamolnet databases create <name> --yes | lillamolnet env set <app> DATABASE_URL --yes\n" +
+			"  lillamolnet databases create <name> --connect <app> --yes\n" +
 			"  lillamolnet buckets create <name> --wait --yes && lillamolnet buckets connect <name> <app> --yes\n" +
 			"  lillamolnet check --build\n" +
 			"  lillamolnet deploy <app> --wait\n\n" +
@@ -129,7 +129,7 @@ func newAppsCreateCommand(opts *options) *cobra.Command {
 				"It is not deployed yet. Next:\n"+
 				"  Give it the variables its code reads, such as DATABASE_URL:\n"+
 				"    lillamolnet env set %s KEY=VALUE\n"+
-				"    lillamolnet databases create <name> --yes | lillamolnet env set %s DATABASE_URL --yes\n"+
+				"    lillamolnet databases create <name> --connect %s --yes\n"+
 				"    lillamolnet buckets create <name> --wait --yes && lillamolnet buckets connect <name> %s --yes\n"+
 				"  lillamolnet check --build\n"+
 				"  lillamolnet deploy %s --wait\n",

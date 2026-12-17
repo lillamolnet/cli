@@ -37,8 +37,9 @@ Scopes:
   apps:write     apps create, apps set and apps delete, together with read
   storage:write  changes to buckets, together with read. buckets connect,
                  disconnect and rotate-key also need env:write
-  databases:write  databases create, delete and rotate-password, together
-                 with read
+  databases:write  changes to databases, together with read. databases
+                 connect, disconnect and create --connect also need env:write,
+                 and so does rotate-password when apps are connected
   Exit code 4 means the key lacks one. The user creates a new key with
   lillamolnet login.
 
@@ -64,23 +65,26 @@ New app:
 
 Database:
   A Postgres database for an app, without the URL passing through you:
-    lillamolnet databases create <name> --yes | lillamolnet env set <app> DATABASE_URL --yes
+    lillamolnet databases create <name> --connect <app> --yes
     lillamolnet deploy <app> --wait
-  create prints the connection URL alone on stdout, once. It cannot be shown
-  again. An account has at most 3 databases, and create exits with 12 at the
-  limit. databases delete removes everything in it, without a backup.
+  The app gets DATABASE_URL as a secret, and the URL is never printed. An
+  existing database is connected with databases connect <database> <app>.
+  Both exit with 12 and change nothing when the app has DATABASE_URL for
+  another database. Ask the user before you use --overwrite. An account has
+  at most 3 databases, and create exits with 12 at the limit. databases
+  delete removes everything in it, without a backup.
+  rotate-password gives every connected app the new URL, and they need a
+  deploy. A database created before 2026-12-17 has no stored password, and
+  connect exits with 12 until rotate-password has given it one.
   The URL ends in ?sslmode=require, and the server has a certificate from
   Let's Encrypt for the name in it. Node's pg, psql and most other clients
   need nothing more. Ecto ignores sslmode and connects without TLS, which the
   server refuses. Without changing the code, give the app the URL with
-  ssl=true added, which Ecto reads:
+  ssl=true added, which Ecto reads, instead of --connect:
     lillamolnet databases create <name> --yes \
       | sed 's/$/\&ssl=true/' \
       | lillamolnet env set <app> DATABASE_URL --yes
-  Only the app reads its DATABASE_URL, so other clients are not affected.
-  A database created before 2026-12-17 has an IP address in its URL, which
-  Node's pg refuses. rotate-password gives it a URL with the name, and the old
-  password stops working at once.
+  The app still counts as connected, and rotate-password keeps ssl=true.
 
 Files:
   An app's disk is replaced at every deploy. Uploads belong in a bucket:

@@ -1,0 +1,15 @@
+{
+  "errors": [
+    {
+      "status": "409",
+      "code": "env_vars_exist",
+      "title": "Conflict",
+      "detail": "The app already has DATABASE_URL, for another database. Nothing was changed. Set overwrite to true to replace it",
+      "meta": {
+        "keys": [
+          "DATABASE_URL"
+        ]
+      }
+    }
+  ]
+}
