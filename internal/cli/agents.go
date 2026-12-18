@@ -74,8 +74,9 @@ Database:
   without code. The URL starts with postgresql://. An existing database is
   connected with databases connect <database> <app>, with the same flags.
   Both exit with 12 and change nothing when the app has one of the variables
-  for something else. Ask the user before you use --overwrite. An account has
-  at most 3 databases, and create exits with 12 at the limit. databases
+  for something else. Ask the user before you use --overwrite. During the
+  beta an account has at most 1 database and 1 bucket, and create exits with
+  12 at the limit: ask the user before you delete one to make room. databases
   delete removes everything in it, without a backup.
   rotate-password gives every connected app the new URL and PGPASSWORD, and
   they need a deploy. A database created before 2026-12-17 has no stored
