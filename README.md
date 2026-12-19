@@ -44,7 +44,7 @@ it: `my-blog` for `https://my-blog.lillamolnet.se`. Its id or name works too.
 | `lillamolnet logout` | Revokes the saved key and removes it |
 | `lillamolnet whoami` | Shows the user and the API key in use, with its scopes and expiry |
 | `lillamolnet apps` | Lists your apps, newest first |
-| `lillamolnet apps create` | Creates an app from the GitHub repository you are in, or the one in `--repo owner/repo`. The platform chooses the servers. `--name` and `--subdomain` default to the repository's name, and `--auto-deploy` deploys every push to the default branch, or to `--auto-deploy=<branch>`. The app is not deployed |
+| `lillamolnet apps create` | Creates an app from the GitHub repository you are in, or the one in `--repo owner/repo`. The platform chooses the servers. `--name` and `--subdomain` default to the repository's name, and `--auto-deploy` deploys every push to the default branch, or to `--auto-deploy=<branch>`. When the Lilla Molnet GitHub app does not reach the repository, it opens a link where you install it, and waits. The app is not deployed |
 | `lillamolnet apps set <app>` | Changes an app's port (`--port`), health check (`--health-check`, `--health-check-path`, `--health-check-port`), name, description or auto deploy (`--auto-deploy[=branch]`, `--no-auto-deploy`). Only the flags you give change. Takes effect at the next deploy. `apps create` takes the same flags for the port and the health check |
 | `lillamolnet apps delete <app>` | Deletes an app. Its containers, environment variables, domains and TCP ports are removed, and the subdomain is free. This cannot be undone. Databases and buckets are kept |
 | `lillamolnet status <app>` | Shows an app with its port, health check and limits, and its latest build and latest deploy. `<app>` is the subdomain, id or name |
@@ -70,6 +70,7 @@ it: `my-blog` for `https://my-blog.lillamolnet.se`. Its id or name works too.
 | `lillamolnet buckets key create <bucket>` | Creates a key of your own, for rclone and other S3 tools. Read only unless you give `--write`. `--rclone` prints a section for `rclone.conf` |
 | `lillamolnet buckets key revoke <bucket>` | Revokes your own key. Connected apps are not affected |
 | `lillamolnet buckets delete <bucket>` | Deletes a bucket and all of its files, at once. This cannot be undone |
+| `lillamolnet github connect` | Installs the Lilla Molnet GitHub app on a repository, through a link in the browser, and waits until the repository shows up. You must be logged in to lillamolnet.se in that browser, with the same account. Without a terminal, or with `--json`, it prints the link |
 | `lillamolnet stop <app>` | Stops an app without removing it |
 | `lillamolnet start <app>` | Starts a stopped app |
 
@@ -99,7 +100,7 @@ shells, logs and transcripts.
 
 A key has scopes. `deploy`, `stop` and `start` need `read` and `deploy`. `logs` needs `logs:read`,
 since logs may contain personal data, and also `read` unless you give the
-app's id. `env set` and `env unset` need `read` and `env:write`. `apps create`, `apps set` and `apps delete` need `read`
+app's id. `env set` and `env unset` need `read` and `env:write`. `apps create`, `apps set`, `apps delete` and `github connect` need `read`
 and `apps:write`. Changes to buckets need `read` and `storage:write`, and `buckets connect`,
 `disconnect` and `rotate-key` also `env:write`. Changes to databases need `read` and
 `databases:write`, and `databases connect`, `disconnect` and `create --connect` also
@@ -500,7 +501,8 @@ Scopes:
   deploy         deploy, stop and start, together with read
   logs:read      logs. Also read, unless <app> is the app's id
   env:write      env set and env unset, together with read
-  apps:write     apps create, apps set and apps delete, together with read
+  apps:write     apps create, apps set, apps delete and github connect,
+                 together with read
   storage:write  changes to buckets, together with read. buckets connect,
                  disconnect and rotate-key also need env:write
   databases:write  changes to databases, together with read. databases
@@ -518,9 +520,14 @@ Repository:
   on this computer. check exits with 11 when a check is an error.
 
 New app:
-  An app is made from a GitHub repository. The user first installs the Lilla
-  Molnet GitHub app on the repository, in a browser, from
-  https://lillamolnet.se/apps/new. Then, in the repository:
+  An app is made from a GitHub repository that the Lilla Molnet GitHub app
+  reaches. When it does not, apps create without --json and in a terminal
+  opens a link where the user installs the app, and waits. With --json, or
+  without a terminal, it exits with 5 and the link is in the error: show it
+  to the user, who installs the app in a browser where they are logged in to
+  Lilla Molnet with the same account, and run apps create again. Never try to
+  install it yourself. github connect does the same without creating an app.
+  Then, in the repository:
     lillamolnet apps create --health-check-path /health --yes
                                        the platform chooses the servers
     lillamolnet check --build          does it build, start and pass the check

@@ -174,7 +174,7 @@ func TestAppsCreateNotReachedByTheAPI(t *testing.T) {
 
 	code, _, stderr := runWithAPI(t, s.url, "apps", "create", "--repo", "example/Bakery", "--yes")
 
-	if code != exitNotFound || !strings.Contains(stderr, "https://lillamolnet.se/apps/new") {
+	if code != exitNotFound || !strings.Contains(stderr, "lillamolnet github connect") {
 		t.Errorf("exit code = %d, stderr %q", code, stderr)
 	}
 }

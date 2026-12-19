@@ -3903,6 +3903,62 @@
         ]
       }
     },
+    "/api/v1/github/installations": {
+      "post": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "A link where the user installs the Lilla Molnet GitHub app, for a repository that GET /api/v1/repositories does not list. Open it in the user's browser. The installation is connected only when the same account is logged in there. Then ask /api/v1/repositories until the repository is listed. The link works for expires_in seconds. Needs the read and apps:write scopes.",
+        "operationId": "github_install_url",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "properties": {
+                    "jsonapi": {
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "meta": {
+                      "properties": {
+                        "expires_in": {
+                          "type": "integer"
+                        },
+                        "install_url": {
+                          "format": "uri",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "install_url",
+                        "expires_in"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "meta"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The link"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "repository"
+        ]
+      }
+    },
     "/api/v1/me": {
       "get": {
         "callbacks": {},

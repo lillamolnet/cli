@@ -180,7 +180,7 @@ func newRootCommand(opts *options) *cobra.Command {
 			newBuildsCommand(opts), newBuildLogsCommand(opts), newLogsCommand(opts),
 		}},
 		{"config", "Configuration and storage:", []*cobra.Command{
-			newEnvCommand(opts), newDatabasesCommand(opts), newBucketsCommand(opts),
+			newEnvCommand(opts), newDatabasesCommand(opts), newBucketsCommand(opts), newGitHubCommand(opts),
 		}},
 		{"account", "Account:", []*cobra.Command{
 			newLoginCommand(opts), newLogoutCommand(opts), newWhoamiCommand(opts), newVersionCommand(opts),

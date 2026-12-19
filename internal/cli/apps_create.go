@@ -18,7 +18,7 @@ const autoDeployDefault = "default branch"
 
 func newAppsCreateCommand(opts *options) *cobra.Command {
 	var repoFlag, name, subdomain, description, autoDeploy, integration string
-	var yes bool
+	var yes, noBrowser bool
 	var run runFlags
 
 	cmd := &cobra.Command{
@@ -34,9 +34,12 @@ func newAppsCreateCommand(opts *options) *cobra.Command {
 			"The name and the subdomain default to the repository's name. When the subdomain\n" +
 			"is taken, the command fails with a free one to give with --subdomain, rather\n" +
 			"than choosing one itself.\n\n" +
-			"The Lilla Molnet GitHub app must be installed on the repository. That is done\n" +
-			"in a browser, from https://lillamolnet.se/apps/new. When more than one of your\n" +
-			"GitHub accounts reaches the repository, choose one with --integration.\n\n" +
+			"The Lilla Molnet GitHub app must be installed on the repository. When it is\n" +
+			"not, lillamolnet asks to open a link in the browser, where you install it, and\n" +
+			"waits until the repository shows up. You must be logged in to lillamolnet.se in\n" +
+			"that browser, with the same account as here. With --yes it does not ask. Without\n" +
+			"a terminal, or with --json, the error has the link instead. When more than one\n" +
+			"of your GitHub accounts reaches the repository, choose one with --integration.\n\n" +
 			runFlagsHelp + " They can be changed later with lillamolnet apps set.\n\n" +
 			"The app is not deployed. Next, give it the variables its code reads, then check\n" +
 			"and deploy it:\n\n" +
@@ -86,7 +89,7 @@ func newAppsCreateCommand(opts *options) *cobra.Command {
 				return err
 			}
 
-			repo, err := findRepository(cmd, client, fullName, integration)
+			repo, err := findRepository(cmd, opts, client, fullName, integration, yes, noBrowser)
 			if err != nil {
 				return err
 			}
@@ -146,6 +149,7 @@ func newAppsCreateCommand(opts *options) *cobra.Command {
 	cmd.Flags().Lookup("auto-deploy").NoOptDefVal = autoDeployDefault
 	cmd.Flags().StringVar(&integration, "integration", "", "the GitHub integration's id, when more than one reaches the repository")
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "do not ask before creating")
+	cmd.Flags().BoolVar(&noBrowser, "no-browser", false, "when the GitHub app must be installed, only print the link")
 	run.register(cmd.Flags())
 	return cmd
 }
@@ -153,37 +157,48 @@ func newAppsCreateCommand(opts *options) *cobra.Command {
 var validFullName = regexp.MustCompile(`^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$`)
 
 // findRepository finds the repository among those the user's GitHub
-// integrations reach.
-func findRepository(cmd *cobra.Command, client *api.Client, fullName, integration string) (api.Repository, error) {
+// integrations reach. When none reaches it, the user may install the GitHub
+// app on it from here (control_plane 099).
+func findRepository(cmd *cobra.Command, opts *options, client *api.Client, fullName, integration string, yes, noBrowser bool) (api.Repository, error) {
 	repos, err := client.Repositories(cmd.Context())
 	if err != nil {
 		return api.Repository{}, err
 	}
 
+	matching := matchRepositories(repos, fullName, integration)
+	if len(matching) == 0 {
+		if integration != "" {
+			return api.Repository{}, notFoundError{fmt.Sprintf("the GitHub integration %s does not reach %s", integration, fullName)}
+		}
+		return installGitHubApp(cmd, opts, client, fullName, yes, noBrowser)
+	}
+	return pickRepository(matching, fullName)
+}
+
+// matchRepositories is the repositories named fullName, through the
+// integration when one is given.
+func matchRepositories(repos []api.Repository, fullName, integration string) []api.Repository {
 	var matching []api.Repository
 	for _, r := range repos {
 		if strings.EqualFold(r.FullName, fullName) && (integration == "" || r.IntegrationID == integration) {
 			matching = append(matching, r)
 		}
 	}
+	return matching
+}
 
-	switch len(matching) {
-	case 1:
+// pickRepository is the one repository, or an error when more than one GitHub
+// account reaches it.
+func pickRepository(matching []api.Repository, fullName string) (api.Repository, error) {
+	if len(matching) == 1 {
 		return matching[0], nil
-	case 0:
-		if integration != "" {
-			return api.Repository{}, notFoundError{fmt.Sprintf("the GitHub integration %s does not reach %s", integration, fullName)}
-		}
-		return api.Repository{}, notFoundError{fmt.Sprintf("none of your GitHub accounts on Lilla Molnet reaches %s. "+
-			"Install the Lilla Molnet GitHub app on it in a browser, from https://lillamolnet.se/apps/new, and try again", fullName)}
-	default:
-		ids := make([]string, len(matching))
-		for i, r := range matching {
-			ids[i] = r.IntegrationID
-		}
-		return api.Repository{}, usageError{fmt.Errorf("more than one of your GitHub accounts reaches %s. "+
-			"Choose one with --integration: %s", fullName, strings.Join(ids, ", "))}
 	}
+	ids := make([]string, len(matching))
+	for i, r := range matching {
+		ids[i] = r.IntegrationID
+	}
+	return api.Repository{}, usageError{fmt.Errorf("more than one of your GitHub accounts reaches %s. "+
+		"Choose one with --integration: %s", fullName, strings.Join(ids, ", "))}
 }
 
 // createError explains what the API answered when it did not create the app.
@@ -201,8 +216,8 @@ func createError(err error, subdomain string) error {
 		}
 		return codeError{exitConflict, msg}
 	case apiErr.Code == "repo_not_reachable":
-		return notFoundError{"none of your GitHub accounts on Lilla Molnet reaches the repository. " +
-			"Install the Lilla Molnet GitHub app on it in a browser, from https://lillamolnet.se/apps/new, and try again"}
+		return notFoundError{"none of your GitHub accounts on Lilla Molnet reaches the repository any more. " +
+			"Install the Lilla Molnet GitHub app on it with lillamolnet github connect, and try again"}
 	case apiErr.Code == "app_limit_reached", apiErr.Status == http.StatusServiceUnavailable:
 		return codeError{exitError, apiErr.Detail}
 	}
