@@ -70,7 +70,7 @@ it: `my-blog` for `https://my-blog.lillamolnet.se`. Its id or name works too.
 | `lillamolnet buckets key create <bucket>` | Creates a key of your own, for rclone and other S3 tools. Read only unless you give `--write`. `--rclone` prints a section for `rclone.conf` |
 | `lillamolnet buckets key revoke <bucket>` | Revokes your own key. Connected apps are not affected |
 | `lillamolnet buckets delete <bucket>` | Deletes a bucket and all of its files, at once. This cannot be undone |
-| `lillamolnet github connect` | Installs the Lilla Molnet GitHub app on a repository, through a link in the browser, and waits until the repository shows up. You must be logged in to lillamolnet.se in that browser, with the same account. Without a terminal, or with `--json`, it prints the link |
+| `lillamolnet github connect` | Installs the Lilla Molnet GitHub app on a repository, through a link in the browser, and waits until the repository shows up. You must be logged in to lillamolnet.se in that browser, with the same account. Without a terminal it waits all the same, as `login` does, but does not open the browser |
 | `lillamolnet stop <app>` | Stops an app without removing it |
 | `lillamolnet start <app>` | Starts a stopped app |
 
@@ -214,6 +214,18 @@ seven are `null` from a version of the API that does not have them.
 
 `apps create --json` prints the new app, as one object in the same format as
 `apps --json`.
+
+`github connect --json` prints the repository it waited for, how many
+repositories your GitHub accounts reach now, and whether the repository was
+reached already, so that no link was made. The link is on stderr.
+
+```json
+{
+  "repository": "ada/blog",
+  "repositories": 3,
+  "already_connected": false
+}
+```
 
 `status --json` has the app, in the same format as `apps --json`, its latest
 build and its latest deploy. The latest deploy can belong to an older build
@@ -521,13 +533,14 @@ Repository:
 
 New app:
   An app is made from a GitHub repository that the Lilla Molnet GitHub app
-  reaches. When it does not, apps create without --json and in a terminal
-  opens a link where the user installs the app, and waits. With --json, or
-  without a terminal, it exits with 5 and the link is in the error: show it
-  to the user, who installs the app in a browser where they are logged in to
-  Lilla Molnet with the same account, and run apps create again. Never try to
-  install it yourself. github connect does the same without creating an app.
-  Then, in the repository:
+  reaches. When it does not, apps create exits with 5. Then run, in the
+  background as for login:
+    lillamolnet github connect --repo owner/repo
+  It prints a link on stderr and exits with 0 once the app is installed, or 9
+  after ten minutes. Show the user the link: they install the app in a
+  browser where they are logged in to Lilla Molnet with the same account.
+  Go on when the command exits, without asking the user. Never try to
+  install the app yourself. Then, in the repository:
     lillamolnet apps create --health-check-path /health --yes
                                        the platform chooses the servers
     lillamolnet check --build          does it build, start and pass the check

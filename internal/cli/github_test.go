@@ -148,7 +148,8 @@ func TestAppsCreateWithoutTerminalGivesTheLink(t *testing.T) {
 
 	code, stdout, stderr := runWithAPI(t, s.url, "apps", "create", "--repo", "example/Bakery", "--yes", "--json")
 
-	if code != exitNotFound || len(*opened) != 0 || !strings.Contains(stderr, installURL) {
+	if code != exitNotFound || len(*opened) != 0 || !strings.Contains(stderr, installURL) ||
+		!strings.Contains(stderr, "lillamolnet github connect --repo example/Bakery in the background") {
 		t.Errorf("exit code = %d, opened %v, stderr %q", code, *opened, stderr)
 	}
 	var out errorJSON
@@ -213,12 +214,55 @@ func TestGitHubConnectWhenAlreadyReached(t *testing.T) {
 	}
 }
 
-func TestGitHubConnectWithoutTerminalGivesTheLink(t *testing.T) {
+// Without a terminal it waits all the same, as login does, so that an agent can
+// run it in the background. It does not open the browser then.
+func TestGitHubConnectWaitsWithoutTerminal(t *testing.T) {
 	opened := stubWaiting(t)
-	s := newInstallServer(t, 100)
+	s := newInstallServer(t, 3)
+
+	code, stdout, stderr := runWithAPI(t, s.url, "github", "connect", "--repo", "example/Bakery")
+
+	if code != exitOK || len(*opened) != 0 || !strings.Contains(stderr, installURL) ||
+		!strings.Contains(stdout, "reaches example/Bakery") {
+		t.Errorf("exit code = %d, opened %v, stdout %q, stderr %q", code, *opened, stdout, stderr)
+	}
+	if listed, _, _ := s.counts(); listed != 4 {
+		t.Errorf("listed %d times", listed)
+	}
+}
+
+func TestGitHubConnectJSON(t *testing.T) {
+	stubWaiting(t)
+	s := newInstallServer(t, 1)
+
+	code, stdout, stderr := runWithAPI(t, s.url, "github", "connect", "--repo", "example/Bakery", "--json")
+
+	var out githubConnectJSON
+	if err := json.Unmarshal([]byte(stdout), &out); err != nil || code != exitOK {
+		t.Fatalf("exit code = %d, stdout %q, stderr %q: %v", code, stdout, stderr, err)
+	}
+	if out.Repository != "example/Bakery" || out.Repositories != 2 || out.AlreadyConnected {
+		t.Errorf("out = %+v", out)
+	}
+	if !strings.Contains(stderr, installURL) {
+		t.Errorf("stderr %q", stderr)
+	}
+
+	code, stdout, _ = runWithAPI(t, s.url, "github", "connect", "--repo", "example/Bakery", "--json")
+	if err := json.Unmarshal([]byte(stdout), &out); err != nil || code != exitOK || !out.AlreadyConnected {
+		t.Errorf("exit code = %d, stdout %q: %v", code, stdout, err)
+	}
+}
+
+func TestGitHubConnectGivesUpWithoutTerminal(t *testing.T) {
+	stubWaiting(t)
+	s := newInstallServer(t, 1<<30)
+	prev := githubWaitTimeout
+	githubWaitTimeout = 50 * time.Millisecond
+	t.Cleanup(func() { githubWaitTimeout = prev })
 
 	code, _, stderr := runWithAPI(t, s.url, "github", "connect", "--repo", "example/Bakery")
-	if code != exitError || len(*opened) != 0 || !strings.Contains(stderr, installURL) {
-		t.Errorf("exit code = %d, opened %v, stderr %q", code, *opened, stderr)
+	if code != exitTimeout || !strings.Contains(stderr, "gave up waiting") {
+		t.Errorf("exit code = %d, stderr %q", code, stderr)
 	}
 }

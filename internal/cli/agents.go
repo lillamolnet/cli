@@ -54,13 +54,14 @@ Repository:
 
 New app:
   An app is made from a GitHub repository that the Lilla Molnet GitHub app
-  reaches. When it does not, apps create without --json and in a terminal
-  opens a link where the user installs the app, and waits. With --json, or
-  without a terminal, it exits with 5 and the link is in the error: show it
-  to the user, who installs the app in a browser where they are logged in to
-  Lilla Molnet with the same account, and run apps create again. Never try to
-  install it yourself. github connect does the same without creating an app.
-  Then, in the repository:
+  reaches. When it does not, apps create exits with 5. Then run, in the
+  background as for login:
+    lillamolnet github connect --repo owner/repo
+  It prints a link on stderr and exits with 0 once the app is installed, or 9
+  after ten minutes. Show the user the link: they install the app in a
+  browser where they are logged in to Lilla Molnet with the same account.
+  Go on when the command exits, without asking the user. Never try to
+  install the app yourself. Then, in the repository:
     lillamolnet apps create --health-check-path /health --yes
                                        the platform chooses the servers
     lillamolnet check --build          does it build, start and pass the check

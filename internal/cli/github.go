@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -54,8 +55,12 @@ func newGitHubConnectCommand(opts *options) *cobra.Command {
 			"here. The installation is connected only then.\n\n" +
 			"The repository is --repo, or the git remote origin of the one you are in. Outside\n" +
 			"a repository, it waits until a new repository shows up.\n\n" +
-			"lillamolnet apps create does the same when the repository is not reached.\n" +
-			"Without a terminal, or with --json, it only prints the link.",
+			"It waits also without a terminal, like login, but then it does not open the\n" +
+			"browser. An agent runs it in the background, shows the user the link from\n" +
+			"stderr, and goes on when it exits: 0 when the repository shows up, and 9 after\n" +
+			"ten minutes or when the link expires.\n\n" +
+			"lillamolnet apps create does the same in a terminal when the repository is not\n" +
+			"reached.",
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			fullName := repoFlag
@@ -77,6 +82,11 @@ func newGitHubConnectCommand(opts *options) *cobra.Command {
 				return err
 			}
 			if fullName != "" && len(matchRepositories(before, fullName, "")) > 0 {
+				if opts.json {
+					return json.NewEncoder(opts.stdout).Encode(githubConnectJSON{
+						Repository: fullName, Repositories: len(before), AlreadyConnected: true,
+					})
+				}
 				_, err := fmt.Fprintf(opts.stdout, "Your GitHub accounts on Lilla Molnet already reach %s\n", fullName)
 				return err
 			}
@@ -85,11 +95,10 @@ func newGitHubConnectCommand(opts *options) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if opts.json || !opts.interactive {
-				return codeError{exitError, installMessage(install.URL, fullName)}
-			}
-
-			found, err := waitForInstall(cmd.Context(), opts, client, install, noBrowser, func(repos []api.Repository) bool {
+			// Without a terminal it waits all the same, as login does, so that
+			// an agent can run it in the background. Only the browser is left
+			// to the user.
+			found, err := waitForInstall(cmd.Context(), opts, client, install, noBrowser || !opts.interactive, func(repos []api.Repository) bool {
 				if fullName != "" {
 					return len(matchRepositories(repos, fullName, "")) > 0
 				}
@@ -97,6 +106,9 @@ func newGitHubConnectCommand(opts *options) *cobra.Command {
 			})
 			if err != nil {
 				return err
+			}
+			if opts.json {
+				return json.NewEncoder(opts.stdout).Encode(githubConnectJSON{Repository: fullName, Repositories: len(found)})
 			}
 			if fullName != "" {
 				_, err = fmt.Fprintf(opts.stdout, "GitHub is connected, and Lilla Molnet reaches %s\n", fullName)
@@ -112,16 +124,30 @@ func newGitHubConnectCommand(opts *options) *cobra.Command {
 	return cmd
 }
 
+// githubConnectJSON is the --json output of github connect. It is a stable
+// contract.
+type githubConnectJSON struct {
+	// Repository is the repository it waited for, or empty outside one.
+	Repository string `json:"repository,omitempty"`
+	// Repositories is how many the user's GitHub accounts reach now.
+	Repositories int `json:"repositories"`
+	// AlreadyConnected is true when the repository was reached already, and
+	// no link was made.
+	AlreadyConnected bool `json:"already_connected"`
+}
+
 // installMessage is the error when the GitHub app does not reach the
-// repository and the CLI cannot wait in a terminal: the link to give the user.
+// repository and the CLI cannot wait in a terminal: the link to give the
+// user, and the command that waits for it, for an agent.
 func installMessage(url, fullName string) string {
-	what := "the repository"
+	what, connect := "the repository", "lillamolnet github connect"
 	if fullName != "" {
-		what = fullName
+		what, connect = fullName, "lillamolnet github connect --repo "+fullName
 	}
 	return fmt.Sprintf("none of your GitHub accounts on Lilla Molnet reaches %s. "+
 		"Install the Lilla Molnet GitHub app on it in a browser where you are logged in to Lilla Molnet: %s "+
-		"The link works for an hour. Then run the command again", what, url)
+		"The link works for an hour. Then run the command again. "+
+		"Or run %s in the background: it prints a link and exits when the app is installed", what, url, connect)
 }
 
 // installGitHubApp is apps create's way past a repository that no GitHub

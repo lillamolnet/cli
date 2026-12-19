@@ -38,8 +38,10 @@ func newAppsCreateCommand(opts *options) *cobra.Command {
 			"not, lillamolnet asks to open a link in the browser, where you install it, and\n" +
 			"waits until the repository shows up. You must be logged in to lillamolnet.se in\n" +
 			"that browser, with the same account as here. With --yes it does not ask. Without\n" +
-			"a terminal, or with --json, the error has the link instead. When more than one\n" +
-			"of your GitHub accounts reaches the repository, choose one with --integration.\n\n" +
+			"a terminal, or with --json, it exits with 5 instead, and the error has the link\n" +
+			"and lillamolnet github connect, which waits for the installation in the\n" +
+			"background. When more than one of your GitHub accounts reaches the repository,\n" +
+			"choose one with --integration.\n\n" +
 			runFlagsHelp + " They can be changed later with lillamolnet apps set.\n\n" +
 			"The app is not deployed. Next, give it the variables its code reads, then check\n" +
 			"and deploy it:\n\n" +
