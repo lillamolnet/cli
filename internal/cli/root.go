@@ -174,13 +174,14 @@ func newRootCommand(opts *options) *cobra.Command {
 	}{
 		{"apps", "Apps:", []*cobra.Command{
 			newAppsCommand(opts), newStatusCommand(opts), newCheckCommand(opts), newDeployCommand(opts),
-			newStopCommand(opts), newStartCommand(opts),
+			newDeploysCommand(opts), newRollbackCommand(opts), newStopCommand(opts), newStartCommand(opts),
 		}},
 		{"builds", "Builds and logs:", []*cobra.Command{
 			newBuildsCommand(opts), newBuildLogsCommand(opts), newLogsCommand(opts),
 		}},
 		{"config", "Configuration and storage:", []*cobra.Command{
-			newEnvCommand(opts), newDatabasesCommand(opts), newBucketsCommand(opts), newGitHubCommand(opts),
+			newEnvCommand(opts), newDomainsCommand(opts), newPortsCommand(opts),
+			newDatabasesCommand(opts), newBucketsCommand(opts), newGitHubCommand(opts),
 		}},
 		{"account", "Account:", []*cobra.Command{
 			newLoginCommand(opts), newLogoutCommand(opts), newWhoamiCommand(opts), newVersionCommand(opts),

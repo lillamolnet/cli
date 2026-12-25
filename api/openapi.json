@@ -625,6 +625,72 @@
         ],
         "type": "object"
       },
+      "domain": {
+        "additionalProperties": false,
+        "description": "A \"Resource object\" representing a domain",
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "description": "An attributes object for a domain",
+            "properties": {
+              "domain": {
+                "description": "Field included by default.",
+                "type": "string"
+              },
+              "verification_record": {
+                "description": "Field included by default.",
+                "nullable": true,
+                "type": "string"
+              },
+              "verification_token": {
+                "description": "Field included by default.",
+                "nullable": true,
+                "type": "string"
+              },
+              "verified": {
+                "description": "Field included by default.",
+                "type": "boolean"
+              },
+              "verified_at": {
+                "description": "Field included by default.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "domain",
+              "verified"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "links": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "relationships": {
+            "additionalProperties": false,
+            "description": "A relationships object for a domain",
+            "properties": {},
+            "type": "object"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "type": "object"
+      },
       "env_var": {
         "additionalProperties": false,
         "description": "A \"Resource object\" representing a env_var",
@@ -758,6 +824,84 @@
         "additionalProperties": {
           "$ref": "#/components/schemas/link"
         },
+        "type": "object"
+      },
+      "port": {
+        "additionalProperties": false,
+        "description": "A \"Resource object\" representing a port",
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "description": "An attributes object for a port",
+            "properties": {
+              "address": {
+                "description": "Field included by default.",
+                "nullable": true,
+                "type": "string"
+              },
+              "container_port": {
+                "description": "Field included by default.",
+                "type": "integer"
+              },
+              "protocol": {
+                "description": "Field included by default.",
+                "enum": [
+                  "tcp",
+                  "udp"
+                ],
+                "type": "string"
+              },
+              "proxy_protocol": {
+                "description": "Field included by default.",
+                "type": "boolean"
+              },
+              "public_port": {
+                "description": "Field included by default.",
+                "type": "integer"
+              },
+              "tls": {
+                "description": "Field included by default.",
+                "enum": [
+                  "none",
+                  "terminate"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "protocol",
+              "container_port",
+              "public_port",
+              "tls",
+              "proxy_protocol"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "links": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "relationships": {
+            "additionalProperties": false,
+            "description": "A relationships object for a port",
+            "properties": {},
+            "type": "object"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
         "type": "object"
       },
       "user": {
@@ -1164,6 +1308,341 @@
         ]
       }
     },
+    "/api/v1/apps/{app_id}/domains": {
+      "get": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "An app's custom domains, oldest first, with the TXT record that verifies each one.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "description": "Sort order to apply to the results",
+            "explode": false,
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "pattern": "^(id|-id|\\+\\+id|--id|domain|-domain|\\+\\+domain|--domain|verified|-verified|\\+\\+verified|--verified|verification_token|-verification_token|\\+\\+verification_token|--verification_token|verified_at|-verified_at|\\+\\+verified_at|--verified_at|verification_record|-verification_record|\\+\\+verification_record|--verification_record)(,(id|-id|\\+\\+id|--id|domain|-domain|\\+\\+domain|--domain|verified|-verified|\\+\\+verified|--verified|verification_token|-verification_token|\\+\\+verification_token|--verification_token|verified_at|-verified_at|\\+\\+verified_at|--verified_at|verification_record|-verification_record|\\+\\+verification_record|--verification_record))*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Relationship paths to include in the response",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "pattern": "^()(,())*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Limits the response fields to only those listed for each type",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "additionalProperties": true,
+              "example": {
+                "domain": "domain,verified,verified_at,verification_record,verification_token"
+              },
+              "properties": {
+                "domain": {
+                  "description": "Comma separated field names for domain",
+                  "example": "domain,verified,verified_at,verification_record,verification_token",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "description": "An array of resource objects representing a domain",
+                      "items": {
+                        "$ref": "#/components/schemas/domain"
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "included": {
+                      "items": {
+                        "oneOf": []
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "jsonapi": {
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "links": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "domain"
+        ]
+      },
+      "post": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "Needs the read and apps:write scopes. Add a custom domain to an app. It is served once it is verified with the TXT record in verification_record and verification_token, and the app has been deployed. The platform checks the record every five minutes during the first week, and POST .../check checks it at once. A domain that is not valid, already in use, or one too many is 422 with the field.",
+        "operationId": "create_domain",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "attributes": {
+                        "properties": {
+                          "domain": {
+                            "description": "The domain, such as www.example.com",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "domain"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "attributes"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/domain"
+                    },
+                    "jsonapi": {
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "meta": {
+                      "properties": {
+                        "takes_effect": {
+                          "enum": [
+                            "verified_and_deployed"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "takes_effect"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The new domain, with the TXT record that verifies it"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "domain"
+        ]
+      }
+    },
+    "/api/v1/apps/{app_id}/domains/{id}": {
+      "delete": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "Needs the read and apps:write scopes. Remove a custom domain from an app. It stops being served at the next deploy.",
+        "operationId": "delete_domain",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "domain"
+        ]
+      }
+    },
+    "/api/v1/apps/{app_id}/domains/{id}/check": {
+      "post": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "Needs the read scope. Check the domain's TXT record now, like the Check now button. 200 when the domain is verified, also when it already was, and 409 not_verified when the record is not found yet.",
+        "operationId": "check_domain",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/domain"
+                    },
+                    "jsonapi": {
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "meta": {
+                      "properties": {
+                        "takes_effect": {
+                          "enum": [
+                            "verified_and_deployed"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "takes_effect"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The verified domain"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "domain"
+        ]
+      }
+    },
     "/api/v1/apps/{app_id}/env": {
       "get": {
         "callbacks": {},
@@ -1501,6 +1980,265 @@
         ]
       }
     },
+    "/api/v1/apps/{app_id}/ports": {
+      "get": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "An app's public TCP ports, with the address clients connect to.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "description": "Sort order to apply to the results",
+            "explode": false,
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "pattern": "^(id|-id|\\+\\+id|--id|protocol|-protocol|\\+\\+protocol|--protocol|container_port|-container_port|\\+\\+container_port|--container_port|public_port|-public_port|\\+\\+public_port|--public_port|tls|-tls|\\+\\+tls|--tls|proxy_protocol|-proxy_protocol|\\+\\+proxy_protocol|--proxy_protocol)(,(id|-id|\\+\\+id|--id|protocol|-protocol|\\+\\+protocol|--protocol|container_port|-container_port|\\+\\+container_port|--container_port|public_port|-public_port|\\+\\+public_port|--public_port|tls|-tls|\\+\\+tls|--tls|proxy_protocol|-proxy_protocol|\\+\\+proxy_protocol|--proxy_protocol))*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Relationship paths to include in the response",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "pattern": "^()(,())*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Limits the response fields to only those listed for each type",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "additionalProperties": true,
+              "example": {
+                "port": "protocol,container_port,public_port,tls,proxy_protocol,address"
+              },
+              "properties": {
+                "port": {
+                  "description": "Comma separated field names for port",
+                  "example": "protocol,container_port,public_port,tls,proxy_protocol,address",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "description": "An array of resource objects representing a port",
+                      "items": {
+                        "$ref": "#/components/schemas/port"
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "included": {
+                      "items": {
+                        "oneOf": []
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "jsonapi": {
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "links": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "port"
+        ]
+      },
+      "post": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "Needs the read and apps:write scopes. Open a public TCP port to a port in the app's container. The platform chooses the public port, and address is where clients connect. Takes effect at the next deploy. One port more than an app can have is 409 quota_exceeded, and no free port on the platform 409 no_free_port. A container port below 1024, or one the app already has a port to, is 422 with the field.",
+        "operationId": "create_port",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "attributes": {
+                        "properties": {
+                          "container_port": {
+                            "description": "The port the app listens on in its container",
+                            "maximum": 65535,
+                            "minimum": 1024,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "container_port"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "attributes"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/port"
+                    },
+                    "jsonapi": {
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "meta": {
+                      "properties": {
+                        "takes_effect": {
+                          "enum": [
+                            "next_deploy"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "takes_effect"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The new port"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "port"
+        ]
+      }
+    },
+    "/api/v1/apps/{app_id}/ports/{id}": {
+      "delete": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "Needs the read and apps:write scopes. Close a public TCP port. Takes effect at the next deploy.",
+        "operationId": "delete_port",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "port"
+        ]
+      }
+    },
     "/api/v1/apps/{id}": {
       "delete": {
         "callbacks": {},
@@ -1817,6 +2555,104 @@
       }
     },
     "/api/v1/apps/{id}/deploys": {
+      "get": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "One of your app's deploys, newest first, with their builds in included. Needs the read scope. meta.rollback_available says which ones can be rolled back to.",
+        "operationId": "list_deploys",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "description": "How many deploys, 1 to 100. Defaults to 20.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/deploy"
+                          },
+                          {
+                            "properties": {
+                              "meta": {
+                                "properties": {
+                                  "rollback_available": {
+                                    "description": "Whether POST /api/v1/apps/{id}/rollback can roll back to this deploy's build. null when the build server did not answer.",
+                                    "nullable": true,
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "rollback_available"
+                                ],
+                                "type": "object"
+                              }
+                            },
+                            "required": [
+                              "meta"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      "type": "array"
+                    },
+                    "included": {
+                      "items": {
+                        "$ref": "#/components/schemas/build"
+                      },
+                      "type": "array"
+                    },
+                    "jsonapi": {
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "included"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The deploys, and their builds"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "build"
+        ]
+      },
       "post": {
         "callbacks": {},
         "deprecated": false,
@@ -2027,6 +2863,95 @@
         },
         "tags": [
           "app"
+        ]
+      }
+    },
+    "/api/v1/apps/{id}/rollback": {
+      "post": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "Roll one of your apps back to the build of an earlier deploy, without building it again. Needs the read and deploy scopes. Follow it with GET /api/v1/builds/{id}/wait on the build in the answer. A deploy whose build can no longer be rolled back to is 409 rollback_not_available, and a stopped app 409 app_stopped.",
+        "operationId": "rollback",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "attributes": {
+                        "properties": {
+                          "deploy_id": {
+                            "description": "The deploy to roll back to, from GET /api/v1/apps/{id}/deploys",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "deploy_id"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "attributes"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/build"
+                    },
+                    "jsonapi": {
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The build being deployed again"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "build"
         ]
       }
     },
@@ -3022,6 +3947,60 @@
               }
             },
             "description": "The log"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "build"
+        ]
+      }
+    },
+    "/api/v1/builds/{id}/retry": {
+      "post": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "Send a build again that never reached the build server, like the Try again button. Needs the read and deploy scopes. Only a build whose error_reason starts with not_sent can be sent again, and any other is 409 not_retryable. Follow it with GET /api/v1/builds/{id}/wait.",
+        "operationId": "retry_build",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/build"
+                    },
+                    "jsonapi": {
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The build, queued again"
           },
           "default": {
             "$ref": "#/components/responses/errors"

@@ -1,0 +1,135 @@
+{
+  "data": [
+    {
+      "attributes": {
+        "error_reason": null,
+        "finished_at": "2026-12-22T09:06:00Z",
+        "started_at": "2026-12-22T09:05:00Z",
+        "status": "deployed"
+      },
+      "id": "de910000-0000-4000-8000-000000000003",
+      "links": {},
+      "meta": {
+        "rollback_available": null
+      },
+      "relationships": {
+        "build": {
+          "data": {
+            "id": "b1a1d000-0000-4000-8000-000000000003",
+            "type": "build"
+          },
+          "links": {},
+          "meta": {}
+        }
+      },
+      "type": "deploy"
+    },
+    {
+      "attributes": {
+        "error_reason": "health check failed",
+        "finished_at": "2026-12-21T09:07:00Z",
+        "started_at": "2026-12-21T09:05:00Z",
+        "status": "deploy_failed"
+      },
+      "id": "de910000-0000-4000-8000-000000000002",
+      "links": {},
+      "meta": {
+        "rollback_available": null
+      },
+      "relationships": {
+        "build": {
+          "data": {
+            "id": "b1a1d000-0000-4000-8000-000000000002",
+            "type": "build"
+          },
+          "links": {},
+          "meta": {}
+        }
+      },
+      "type": "deploy"
+    },
+    {
+      "attributes": {
+        "error_reason": null,
+        "finished_at": "2026-12-20T10:06:00Z",
+        "started_at": "2026-12-20T10:05:00Z",
+        "status": "reverted"
+      },
+      "id": "de910000-0000-4000-8000-000000000001",
+      "links": {},
+      "meta": {
+        "rollback_available": null
+      },
+      "relationships": {
+        "build": {
+          "data": {
+            "id": "b1a1d000-0000-4000-8000-000000000001",
+            "type": "build"
+          },
+          "links": {},
+          "meta": {}
+        }
+      },
+      "type": "deploy"
+    }
+  ],
+  "included": [
+    {
+      "attributes": {
+        "branch": "main",
+        "dispatch_attempts": 0,
+        "error_reason": null,
+        "finished_at": "2026-12-20T10:03:00Z",
+        "next_dispatch_at": null,
+        "repo_commit": "ccccccc333333333333333333333333333333333",
+        "started_at": "2026-12-22T09:00:00Z",
+        "status": "success",
+        "trigger_type": "webhook"
+      },
+      "id": "b1a1d000-0000-4000-8000-000000000003",
+      "links": {},
+      "meta": {},
+      "relationships": {},
+      "type": "build"
+    },
+    {
+      "attributes": {
+        "branch": "main",
+        "dispatch_attempts": 0,
+        "error_reason": null,
+        "finished_at": "2026-12-20T10:03:00Z",
+        "next_dispatch_at": null,
+        "repo_commit": "bbbbbbb222222222222222222222222222222222",
+        "started_at": "2026-12-21T09:00:00Z",
+        "status": "success",
+        "trigger_type": "webhook"
+      },
+      "id": "b1a1d000-0000-4000-8000-000000000002",
+      "links": {},
+      "meta": {},
+      "relationships": {},
+      "type": "build"
+    },
+    {
+      "attributes": {
+        "branch": "main",
+        "dispatch_attempts": 0,
+        "error_reason": null,
+        "finished_at": "2026-12-20T10:03:00Z",
+        "next_dispatch_at": null,
+        "repo_commit": "aaaaaaa111111111111111111111111111111111",
+        "started_at": "2026-12-20T10:00:00Z",
+        "status": "success",
+        "trigger_type": "webhook"
+      },
+      "id": "b1a1d000-0000-4000-8000-000000000001",
+      "links": {},
+      "meta": {},
+      "relationships": {},
+      "type": "build"
+    }
+  ],
+  "jsonapi": {
+    "version": "1.0"
+  }
+}

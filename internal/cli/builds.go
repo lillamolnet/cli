@@ -59,6 +59,7 @@ func newBuildsCommand(opts *options) *cobra.Command {
 	}
 
 	cmd.Flags().IntVar(&limit, "limit", 20, fmt.Sprintf("how many builds to show, at most %d", api.MaxBuildsPerPage))
+	cmd.AddCommand(newBuildsRetryCommand(opts))
 	return cmd
 }
 

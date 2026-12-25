@@ -1,0 +1,26 @@
+{
+  "data": [
+    {
+      "attributes": {
+        "address": "bakery.lillamolnet.se:20007",
+        "container_port": 5432,
+        "protocol": "tcp",
+        "proxy_protocol": false,
+        "public_port": 20007,
+        "tls": "none"
+      },
+      "id": "90770000-0000-4000-8000-000000000001",
+      "links": {},
+      "meta": {},
+      "relationships": {},
+      "type": "port"
+    }
+  ],
+  "jsonapi": {
+    "version": "1.0"
+  },
+  "links": {
+    "self": "https://lillamolnet.se/api/v1/apps/fdf37127-5906-4c4c-9005-4da8cf355adb/ports"
+  },
+  "meta": {}
+}

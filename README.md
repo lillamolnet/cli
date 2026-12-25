@@ -50,12 +50,22 @@ it: `my-blog` for `https://my-blog.lillamolnet.se`. Its id or name works too.
 | `lillamolnet status <app>` | Shows an app with its port, health check and limits, and its latest build and latest deploy. `<app>` is the subdomain, id or name |
 | `lillamolnet check [<app>]` | Checks that the repository in the current directory can be deployed, without deploying it. Without `<app>`, the app is found from the git remote. `--build` also builds and runs the image with Docker, and `--env-file` gives it env variables |
 | `lillamolnet builds <app>` | Lists an app's builds, newest first. `--limit` sets how many, at most 100 |
+| `lillamolnet builds retry <build>` | Sends a build again that never reached the build server, like the Try again button. Only such a build can be: its error starts with `not_sent`. `--wait` as for `deploy` |
 | `lillamolnet build-logs <build>` | Prints a build's log. `<build>` is a build id, from `builds` or `status` |
 | `lillamolnet deploy <app> [--wait]` | Builds and deploys an app, like the Deploy button. `--wait` follows it to the end, for at most `--timeout` (default 30m). `--branch` builds another branch. Without it, the auto deploy branch is built when auto deploy is on, and otherwise the default branch |
+| `lillamolnet deploys <app>` | Lists an app's deploys, newest first, with their commit, and which ones `rollback` can go back to. `--limit` sets how many, at most 100 |
+| `lillamolnet rollback <app> [<deploy>]` | Rolls an app back to the image of an earlier deploy, without building it again. Without `<deploy>`, the newest earlier deploy that can be rolled back to. The platform keeps a few earlier builds. `--wait` follows it to the end, as for `deploy` |
 | `lillamolnet logs <app>` | Prints an app's logs, oldest first. `--since` (default 1h, at most 168h), `--limit` (default 200, at most 1000), `--grep` and `--follow`. `--limit` keeps the newest lines, and `--grep` is case-sensitive and applied before it |
 | `lillamolnet env <app>` | Lists an app's environment variables by key. The values are never shown |
 | `lillamolnet env set <app> KEY=VALUE` | Sets a variable, or rotates a secret one. The value can also come on stdin. Takes effect at the next deploy |
 | `lillamolnet env unset <app> KEY` | Removes a variable. Takes effect at the next deploy |
+| `lillamolnet domains <app>` | Lists an app's custom domains, and whether each is verified |
+| `lillamolnet domains add <app> <domain>` | Adds a custom domain, and prints the TXT record that verifies it. The domain is served once it is verified and the app has been deployed |
+| `lillamolnet domains check <app> <domain>` | Looks for the TXT record now, like the Check now button. `--wait` looks again every 30 seconds, for at most `--timeout` (default 30m) |
+| `lillamolnet domains remove <app> <domain>` | Removes a custom domain. It stops being served at the next deploy |
+| `lillamolnet ports <app>` | Lists an app's public TCP ports, for traffic that is not HTTP, with the address clients connect to |
+| `lillamolnet ports add <app> <container-port>` | Opens a public TCP port to a port in the app's container. The platform chooses the public port. Takes effect at the next deploy |
+| `lillamolnet ports remove <app> <public-port>` | Closes a public TCP port. Takes effect at the next deploy |
 | `lillamolnet databases` | Lists your Postgres databases, newest first, with their size and limit |
 | `lillamolnet databases create [name]` | Creates a Postgres database on a server the platform chooses, and prints the connection URL once, alone on stdout, so that it can be piped to `env set`. `--connect <app>` gives the app `DATABASE_URL` instead, and prints no URL |
 | `lillamolnet databases connect <database> <app>` | Gives the app the connection URL as a secret, in `DATABASE_URL` or the name `--as` gives, without printing it. `--pg-vars` also sets `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE` and `PGSSLMODE`. It does not replace variables the app has for something else unless `--overwrite` is given |
@@ -98,9 +108,9 @@ shells, logs and transcripts.
 |---|---|
 | `LILLAMOLNET_API_URL` | The API to use. Defaults to `https://lillamolnet.se`. A saved key is only sent to the API it was saved for. |
 
-A key has scopes. `deploy`, `stop` and `start` need `read` and `deploy`. `logs` needs `logs:read`,
+A key has scopes. `deploy`, `rollback`, `builds retry`, `stop` and `start` need `read` and `deploy`. `logs` needs `logs:read`,
 since logs may contain personal data, and also `read` unless you give the
-app's id. `env set` and `env unset` need `read` and `env:write`. `apps create`, `apps set`, `apps delete` and `github connect` need `read`
+app's id. `env set` and `env unset` need `read` and `env:write`. `apps create`, `apps set`, `apps delete`, `github connect`, and adding and removing domains and ports need `read`
 and `apps:write`. Changes to buckets need `read` and `storage:write`, and `buckets connect`,
 `disconnect` and `rotate-key` also `env:write`. Changes to databases need `read` and
 `databases:write`, and `databases connect`, `disconnect` and `create --connect` also
@@ -132,8 +142,9 @@ and when there were no lines at all. New lines can take up to a minute to show
 up, for example right after a deploy.
 
 The CLI never asks interactive questions when stdin is not a terminal.
-`apps create`, `env set`, `env unset`, `stop` and the commands that change a
-bucket ask before changing anything when stdin is a terminal, and need `--yes`
+`apps create`, `rollback`, `env set`, `env unset`, `stop` and the commands that
+change a domain, a port or a bucket ask before changing anything when stdin is a
+terminal, and need `--yes`
 when it is not. Give a secret on stdin rather than as an
 argument, so that it does not end up in the shell's history:
 
@@ -492,6 +503,9 @@ Workflow:
   lillamolnet check --json             whether the repo here can be deployed
   lillamolnet deploy <app> --wait      build and deploy, and wait for the result
   lillamolnet build-logs <build>       the log of a build, for a failed one
+  lillamolnet deploys <app>            earlier deploys, and which can be rolled
+                                       back to
+  lillamolnet rollback <app> --wait    back to the newest earlier deploy that can
   lillamolnet logs <app> --since 15m   the app's own logs
   lillamolnet databases --json         the Postgres databases
   lillamolnet buckets --json           the buckets, for files that must be kept
@@ -508,13 +522,14 @@ Output:
   The exit code says what happened: lillamolnet help exit-codes.
 
 Scopes:
-  read           apps, status, check, builds, build-logs, databases, buckets,
-                 env (names only)
-  deploy         deploy, stop and start, together with read
+  read           apps, status, check, builds, build-logs, deploys, domains,
+                 ports, databases, buckets, env (names only)
+  deploy         deploy, rollback, builds retry, stop and start, together
+                 with read
   logs:read      logs. Also read, unless <app> is the app's id
   env:write      env set and env unset, together with read
-  apps:write     apps create, apps set, apps delete and github connect,
-                 together with read
+  apps:write     apps create, apps set, apps delete, github connect, and
+                 adding and removing domains and ports, together with read
   storage:write  changes to buckets, together with read. buckets connect,
                  disconnect and rotate-key also need env:write
   databases:write  changes to databases, together with read. databases
@@ -589,21 +604,34 @@ Files:
   buckets key create prints a secret. Use --rclone and send stdout to a file,
   so that you never see it. buckets delete removes all files, without a backup.
 
+Domains and ports:
+  domains add <app> <domain> prints a TXT record that the user adds in their
+  DNS, and a CNAME or A record that points the domain at the app. Show both to
+  the user: you cannot change their DNS. domains check <app> <domain> --wait
+  exits 0 when the record is found, and the domain is served after the next
+  deploy. ports add <app> <container-port> opens a public TCP port for traffic
+  that is not HTTP, and prints the address clients connect to.
+
 Good to know:
   - deploy --wait exits 0 when the new version is live, 7 when the build
     failed and 8 when the deploy failed. build-logs shows why.
+  - When the latest deploy broke a working app, roll back first with
+    rollback <app> --wait, which deploys an earlier image without building,
+    and fix the code after. rollback exits like deploy --wait, and with 5
+    when no earlier deploy can be rolled back to.
   - New log lines can take up to a minute to show up, for example right after
     a deploy. No lines is not an error.
   - logs --limit keeps the newest lines, and says on stderr when it cut any.
     --grep is case-sensitive.
-  - Without a terminal, apps create, apps delete, stop, env set, env unset and
-    changes to databases and buckets need --yes.
+  - Without a terminal, apps create, apps delete, rollback, stop, env set,
+    env unset and changes to domains, ports, databases and buckets need --yes.
     Give a secret on stdin: printf %s "$VALUE" | lillamolnet env set <app> KEY --yes
   - Env changes take effect at the next deploy.
   - deploy --branch builds another branch. With auto deploy on, the next push
     to the auto deploy branch replaces it.
-  - Deploy, stop, apps delete and env changes affect a live app, and apps
-    create takes a subdomain. Ask the user first unless they asked for it.
+  - Deploy, rollback, stop, apps delete, env changes and ports affect a live
+    app, and apps create takes a subdomain. Ask the user first unless they
+    asked for it.
     apps delete cannot be undone.
 ```
 

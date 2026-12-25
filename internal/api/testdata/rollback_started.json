@@ -1,0 +1,23 @@
+{
+  "data": {
+    "attributes": {
+      "branch": "main",
+      "dispatch_attempts": 0,
+      "error_reason": null,
+      "finished_at": "2026-12-20T10:03:00Z",
+      "next_dispatch_at": null,
+      "repo_commit": "aaaaaaa111111111111111111111111111111111",
+      "started_at": "2026-12-20T10:00:00Z",
+      "status": "success",
+      "trigger_type": "webhook"
+    },
+    "id": "b1a1d000-0000-4000-8000-000000000001",
+    "links": {},
+    "meta": {},
+    "relationships": {},
+    "type": "build"
+  },
+  "jsonapi": {
+    "version": "1.0"
+  }
+}

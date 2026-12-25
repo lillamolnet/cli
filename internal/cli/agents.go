@@ -13,6 +13,9 @@ Workflow:
   lillamolnet check --json             whether the repo here can be deployed
   lillamolnet deploy <app> --wait      build and deploy, and wait for the result
   lillamolnet build-logs <build>       the log of a build, for a failed one
+  lillamolnet deploys <app>            earlier deploys, and which can be rolled
+                                       back to
+  lillamolnet rollback <app> --wait    back to the newest earlier deploy that can
   lillamolnet logs <app> --since 15m   the app's own logs
   lillamolnet databases --json         the Postgres databases
   lillamolnet buckets --json           the buckets, for files that must be kept
@@ -29,13 +32,14 @@ Output:
   The exit code says what happened: lillamolnet help exit-codes.
 
 Scopes:
-  read           apps, status, check, builds, build-logs, databases, buckets,
-                 env (names only)
-  deploy         deploy, stop and start, together with read
+  read           apps, status, check, builds, build-logs, deploys, domains,
+                 ports, databases, buckets, env (names only)
+  deploy         deploy, rollback, builds retry, stop and start, together
+                 with read
   logs:read      logs. Also read, unless <app> is the app's id
   env:write      env set and env unset, together with read
-  apps:write     apps create, apps set, apps delete and github connect,
-                 together with read
+  apps:write     apps create, apps set, apps delete, github connect, and
+                 adding and removing domains and ports, together with read
   storage:write  changes to buckets, together with read. buckets connect,
                  disconnect and rotate-key also need env:write
   databases:write  changes to databases, together with read. databases
@@ -110,19 +114,32 @@ Files:
   buckets key create prints a secret. Use --rclone and send stdout to a file,
   so that you never see it. buckets delete removes all files, without a backup.
 
+Domains and ports:
+  domains add <app> <domain> prints a TXT record that the user adds in their
+  DNS, and a CNAME or A record that points the domain at the app. Show both to
+  the user: you cannot change their DNS. domains check <app> <domain> --wait
+  exits 0 when the record is found, and the domain is served after the next
+  deploy. ports add <app> <container-port> opens a public TCP port for traffic
+  that is not HTTP, and prints the address clients connect to.
+
 Good to know:
   - deploy --wait exits 0 when the new version is live, 7 when the build
     failed and 8 when the deploy failed. build-logs shows why.
+  - When the latest deploy broke a working app, roll back first with
+    rollback <app> --wait, which deploys an earlier image without building,
+    and fix the code after. rollback exits like deploy --wait, and with 5
+    when no earlier deploy can be rolled back to.
   - New log lines can take up to a minute to show up, for example right after
     a deploy. No lines is not an error.
   - logs --limit keeps the newest lines, and says on stderr when it cut any.
     --grep is case-sensitive.
-  - Without a terminal, apps create, apps delete, stop, env set, env unset and
-    changes to databases and buckets need --yes.
+  - Without a terminal, apps create, apps delete, rollback, stop, env set,
+    env unset and changes to domains, ports, databases and buckets need --yes.
     Give a secret on stdin: printf %s "$VALUE" | lillamolnet env set <app> KEY --yes
   - Env changes take effect at the next deploy.
   - deploy --branch builds another branch. With auto deploy on, the next push
     to the auto deploy branch replaces it.
-  - Deploy, stop, apps delete and env changes affect a live app, and apps
-    create takes a subdomain. Ask the user first unless they asked for it.
+  - Deploy, rollback, stop, apps delete, env changes and ports affect a live
+    app, and apps create takes a subdomain. Ask the user first unless they
+    asked for it.
     apps delete cannot be undone.`

@@ -35,6 +35,10 @@ type Deploy struct {
 	FinishedAt  *time.Time
 	// Build is the build that was deployed.
 	Build *Build
+	// RollbackAvailable says whether the app can be rolled back to this
+	// deploy's build. Only Deploys sets it, and it is nil when the build
+	// server did not answer.
+	RollbackAvailable *bool
 }
 
 // AppStatus is an app with its latest build and latest deploy. The latest

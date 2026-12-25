@@ -1,0 +1,22 @@
+{
+  "data": {
+    "attributes": {
+      "domain": "www.bakery.example",
+      "verification_record": "_lillamolnet-challenge.www.bakery.example",
+      "verification_token": "a2b4c6d8e2f4g6h8j2k4m6n8p2",
+      "verified": false,
+      "verified_at": null
+    },
+    "id": "d0a10000-0000-4000-8000-000000000002",
+    "links": {},
+    "meta": {},
+    "relationships": {},
+    "type": "domain"
+  },
+  "jsonapi": {
+    "version": "1.0"
+  },
+  "meta": {
+    "takes_effect": "verified_and_deployed"
+  }
+}
