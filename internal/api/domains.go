@@ -17,6 +17,11 @@ type Domain struct {
 	VerifiedAt         *time.Time
 	VerificationRecord string
 	VerificationToken  string
+	// DNSTarget is what the domain's CNAME record should point to, and
+	// DNSStatus whether it points to the app: ok, missing, wrong or unknown
+	// (control_plane 103). Both are empty from an API before 103.
+	DNSTarget string
+	DNSStatus string
 }
 
 type domainAttributes struct {
@@ -25,6 +30,8 @@ type domainAttributes struct {
 	VerifiedAt         *apiTime `json:"verified_at"`
 	VerificationRecord *string  `json:"verification_record"`
 	VerificationToken  *string  `json:"verification_token"`
+	DNSTarget          *string  `json:"dns_target"`
+	DNSStatus          *string  `json:"dns_status"`
 }
 
 func toDomain(r resource[domainAttributes]) Domain {
@@ -36,6 +43,8 @@ func toDomain(r resource[domainAttributes]) Domain {
 		VerifiedAt:         timePtr(a.VerifiedAt),
 		VerificationRecord: deref(a.VerificationRecord),
 		VerificationToken:  deref(a.VerificationToken),
+		DNSTarget:          deref(a.DNSTarget),
+		DNSStatus:          deref(a.DNSStatus),
 	}
 }
 

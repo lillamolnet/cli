@@ -24,6 +24,11 @@ type domainJSON struct {
 	// null for a domain added before verification existed.
 	TXTName  *string `json:"txt_name"`
 	TXTValue *string `json:"txt_value"`
+	// DNSTarget is the value of the CNAME record that points the domain to
+	// the app, and DNSStatus whether it does: ok, missing, wrong or unknown
+	// (control_plane 103). Null from an older platform.
+	DNSTarget *string `json:"dns_target"`
+	DNSStatus *string `json:"dns_status"`
 }
 
 // domainChangeJSON is the --json output of domains add, check and remove.
@@ -41,6 +46,7 @@ func toDomainJSON(d api.Domain) domainJSON {
 	return domainJSON{
 		Domain: d.Domain, Verified: d.Verified, VerifiedAt: d.VerifiedAt,
 		TXTName: optional(d.VerificationRecord), TXTValue: optional(d.VerificationToken),
+		DNSTarget: optional(d.DNSTarget), DNSStatus: optional(d.DNSStatus),
 	}
 }
 
@@ -49,9 +55,11 @@ func newDomainsCommand(opts *options) *cobra.Command {
 		Use:         "domains <app>",
 		Annotations: map[string]string{scopeAnnotation: "read"},
 		Short:       "List, add, check and remove an app's custom domains",
-		Long: "List an app's custom domains, and whether each is verified.\n\n" +
-			"A domain is served once it is verified with a TXT record and the app has been\n" +
-			"deployed. domains add prints the record.",
+		Long: "List an app's custom domains, whether each is verified, and whether it points\n" +
+			"to the app in DNS.\n\n" +
+			"A domain is served once it is verified with a TXT record, points to the app\n" +
+			"with a CNAME record, and the app has been deployed after that. domains add\n" +
+			"prints the records.",
 		Example: "  lillamolnet domains my-blog",
 		Args:    exactlyOne("app"),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -82,13 +90,16 @@ func newDomainsCommand(opts *options) *cobra.Command {
 				return err
 			}
 			w := tabwriter.NewWriter(opts.stdout, 0, 0, 2, ' ', 0)
-			fmt.Fprintln(w, "DOMAIN\tVERIFIED\tTXT RECORD")
+			fmt.Fprintln(w, "DOMAIN\tVERIFIED\tDNS\tRECORD TO ADD")
 			for _, d := range domains {
 				record := "-"
-				if !d.Verified && d.VerificationRecord != "" {
-					record = d.VerificationRecord + " " + d.VerificationToken
+				switch {
+				case !d.Verified && d.VerificationRecord != "":
+					record = "TXT " + d.VerificationRecord + " " + d.VerificationToken
+				case d.DNSStatus != "" && d.DNSStatus != "ok" && d.DNSTarget != "":
+					record = "CNAME " + d.Domain + " " + d.DNSTarget
 				}
-				fmt.Fprintf(w, "%s\t%s\t%s\n", d.Domain, yesNo(d.Verified), record)
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", d.Domain, yesNo(d.Verified), dash(d.DNSStatus), record)
 			}
 			return w.Flush()
 		},
@@ -164,11 +175,16 @@ func newDomainsCheckCommand(opts *options) *cobra.Command {
 		Use:         "check <app> <domain>",
 		Example:     "  lillamolnet domains check my-blog www.example.com --wait",
 		Annotations: map[string]string{scopeAnnotation: "read"},
-		Short:       "Look for a domain's TXT record now",
+		Short:       "Check that a domain is verified and points to the app",
 		Long: "Look for a domain's TXT record now, like the Check now button, and verify the\n" +
-			"domain when it is there. Exits with 12 when the record is not found.\n\n" +
-			"With --wait, it looks again every 30 seconds until the record shows up, for at\n" +
-			"most --timeout. DNS changes can take a while.",
+			"domain when it is there. Then check that the domain points to the app, with a\n" +
+			"CNAME record. Exits 0 when both are in place, and it is time to deploy. Exits\n" +
+			"with 12 when one is missing, and says which.\n\n" +
+			"Deploy only after that: the certificate for the domain is requested at the\n" +
+			"deploy, and fails if the domain does not point to the app yet. It is then only\n" +
+			"requested again at the next deploy.\n\n" +
+			"With --wait, it looks again every 30 seconds until both show up, for at most\n" +
+			"--timeout. DNS changes can take a while.",
 		Args: appAndOne("domain"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if timeout <= 0 {
@@ -190,21 +206,17 @@ func newDomainsCheckCommand(opts *options) *cobra.Command {
 
 			deadline := time.Now().Add(timeout)
 			for {
-				checked, err := client.CheckDomain(cmd.Context(), app.ID, domain.ID)
-				if err == nil {
-					domain = checked
-					break
-				}
-				var apiErr *api.Error
-				if !errors.As(err, &apiErr) || apiErr.Code != "not_verified" {
+				missing, err := checkDomainOnce(cmd.Context(), client, app, &domain)
+				if err != nil {
 					return err
 				}
-				if !wait || time.Now().Add(domainCheckInterval).After(deadline) {
-					return codeError{exitConflict, fmt.Sprintf(
-						"the TXT record %s was not found yet. DNS changes can take a while to show up",
-						domain.VerificationRecord)}
+				if missing == "" {
+					break
 				}
-				fmt.Fprintf(opts.stderr, "The TXT record is not there yet, looking again in %s\n", domainCheckInterval)
+				if !wait || time.Now().Add(domainCheckInterval).After(deadline) {
+					return codeError{exitConflict, missing + ". DNS changes can take a while to show up"}
+				}
+				fmt.Fprintf(opts.stderr, "Not yet, looking again in %s: %s\n", domainCheckInterval, missing)
 				select {
 				case <-cmd.Context().Done():
 					return cmd.Context().Err()
@@ -217,13 +229,13 @@ func newDomainsCheckCommand(opts *options) *cobra.Command {
 					App: app.Subdomain, Result: "verified", Domain: toDomainJSON(domain),
 				})
 			}
-			_, err = fmt.Fprintf(opts.stdout, "%s is verified. Deploy the app to start serving it: lillamolnet deploy %s\n",
+			_, err = fmt.Fprintf(opts.stdout, "%s is verified and points to the app. Deploy the app to start serving it: lillamolnet deploy %s\n",
 				domain.Domain, app.Subdomain)
 			return err
 		},
 	}
 
-	cmd.Flags().BoolVar(&wait, "wait", false, "look again until the record shows up")
+	cmd.Flags().BoolVar(&wait, "wait", false, "look again until the records show up")
 	cmd.Flags().DurationVar(&timeout, "timeout", 30*time.Minute, "how long --wait waits, such as 10m")
 	return cmd
 }
@@ -271,6 +283,31 @@ func newDomainsRemoveCommand(opts *options) *cobra.Command {
 	}
 	addYes(cmd, &yes)
 	return cmd
+}
+
+// checkDomainOnce checks the TXT record, and then that the domain points to
+// the app. It returns what is missing, or "" when nothing is.
+func checkDomainOnce(ctx context.Context, client *api.Client, app api.App, domain *api.Domain) (string, error) {
+	checked, err := client.CheckDomain(ctx, app.ID, domain.ID)
+	if err != nil {
+		var apiErr *api.Error
+		if errors.As(err, &apiErr) && apiErr.Code == "not_verified" {
+			return fmt.Sprintf("the TXT record %s was not found yet", domain.VerificationRecord), nil
+		}
+		return "", err
+	}
+	*domain = checked
+
+	switch domain.DNSStatus {
+	case "", "ok":
+		return "", nil
+	case "wrong":
+		return fmt.Sprintf("%s is verified, but points somewhere else. Change its CNAME record to %s",
+			domain.Domain, domain.DNSTarget), nil
+	default:
+		return fmt.Sprintf("%s is verified, but does not point to the app yet. Add a CNAME record with the value %s",
+			domain.Domain, domain.DNSTarget), nil
+	}
 }
 
 // findDomain finds one of the app's domains by name, in any case.

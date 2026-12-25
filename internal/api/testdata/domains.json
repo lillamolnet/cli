@@ -2,6 +2,8 @@
   "data": [
     {
       "attributes": {
+        "dns_status": "ok",
+        "dns_target": "bakery.lillamolnet.se",
         "domain": "bakery.example",
         "verification_record": "_lillamolnet-challenge.bakery.example",
         "verification_token": "q4k2m7n3p5r8s2t6v9w3x5y7z2",
@@ -16,6 +18,8 @@
     },
     {
       "attributes": {
+        "dns_status": "missing",
+        "dns_target": "bakery.lillamolnet.se",
         "domain": "www.bakery.example",
         "verification_record": "_lillamolnet-challenge.www.bakery.example",
         "verification_token": "a2b4c6d8e2f4g6h8j2k4m6n8p2",

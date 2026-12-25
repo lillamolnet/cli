@@ -353,6 +353,51 @@ func TestDomainsCheckNotYet(t *testing.T) {
 	}
 }
 
+// Agent test 5 (2026-12-25): the TXT record showed up before the CNAME
+// record, and the deploy got no certificate (control_plane 103).
+func TestDomainsCheckWaitsForTheCNAME(t *testing.T) {
+	s := newRouteServer(t, map[string]route{
+		"GET " + bakeryApp + "/domains":                              {200, "domains.json"},
+		"POST " + bakeryApp + "/domains/" + pendingDomain + "/check": {200, "domain_verified_dns_missing.json"},
+	})
+
+	code, _, stderr := runWithAPI(t, s.url, "domains", "check", "bakery", "www.bakery.example", "--json")
+	if code != exitConflict || !strings.Contains(stderr, "CNAME record with the value bakery.lillamolnet.se") {
+		t.Errorf("exit code = %d, stderr %q", code, stderr)
+	}
+
+	defer func(d time.Duration) { domainCheckInterval = d }(domainCheckInterval)
+	domainCheckInterval = 10 * time.Millisecond
+
+	code, _, stderr = runWithAPI(t, s.url, "domains", "check", "bakery", "www.bakery.example", "--wait", "--timeout", "50ms")
+	if code != exitConflict || !strings.Contains(stderr, "looking again in 10ms: www.bakery.example is verified, but does not point") {
+		t.Errorf("--wait: exit code = %d, stderr %q", code, stderr)
+	}
+}
+
+func TestDomainsShowsTheMissingRecord(t *testing.T) {
+	s := newRouteServer(t, map[string]route{"GET " + bakeryApp + "/domains": {200, "domains.json"}})
+
+	code, stdout, stderr := runWithAPI(t, s.url, "domains", "bakery")
+	if code != exitOK {
+		t.Fatalf("exit code = %d, stderr %q", code, stderr)
+	}
+	for _, want := range []string{"DNS", "TXT _lillamolnet-challenge.www.bakery.example"} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("stdout has no %q:\n%s", want, stdout)
+		}
+	}
+
+	_, stdout, _ = runWithAPI(t, s.url, "domains", "bakery", "--json")
+	var got []domainJSON
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got[0].DNSStatus == nil || *got[0].DNSStatus != "ok" || *got[1].DNSTarget != "bakery.lillamolnet.se" {
+		t.Errorf("got %+v", got)
+	}
+}
+
 func TestDomainsRemove(t *testing.T) {
 	s := newRouteServer(t, map[string]route{
 		"GET " + bakeryApp + "/domains":                     {200, "domains.json"},

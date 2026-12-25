@@ -633,6 +633,16 @@
             "additionalProperties": false,
             "description": "An attributes object for a domain",
             "properties": {
+              "dns_status": {
+                "description": "Whether the domain points to the app: ok, missing (no address yet), wrong (it points elsewhere) or unknown. Deploy once it is ok. Field included by default.",
+                "nullable": true,
+                "type": "string"
+              },
+              "dns_target": {
+                "description": "The value of the CNAME record that points the domain to the app. Field included by default.",
+                "nullable": true,
+                "type": "string"
+              },
               "domain": {
                 "description": "Field included by default.",
                 "type": "string"
@@ -1356,12 +1366,12 @@
             "schema": {
               "additionalProperties": true,
               "example": {
-                "domain": "domain,verified,verified_at,verification_record,verification_token"
+                "domain": "domain,verified,verified_at,verification_record,verification_token,dns_target,dns_status"
               },
               "properties": {
                 "domain": {
                   "description": "Comma separated field names for domain",
-                  "example": "domain,verified,verified_at,verification_record,verification_token",
+                  "example": "domain,verified,verified_at,verification_record,verification_token,dns_target,dns_status",
                   "type": "string"
                 }
               },
@@ -1569,7 +1579,7 @@
       "post": {
         "callbacks": {},
         "deprecated": false,
-        "description": "Needs the read scope. Check the domain's TXT record now, like the Check now button. 200 when the domain is verified, also when it already was, and 409 not_verified when the record is not found yet.",
+        "description": "Needs the read scope. Check the domain's TXT record now, like the Check now button. 200 when the domain is verified, also when it already was, and 409 not_verified when the record is not found yet. The TXT record only shows that you own the domain. dns_status says whether it also points to the app, with a CNAME record to dns_target: ok, missing (no address yet), wrong (it points elsewhere) or unknown. Deploy once it is ok: the certificate is requested at the deploy, and only again at the next one.",
         "operationId": "check_domain",
         "parameters": [
           {

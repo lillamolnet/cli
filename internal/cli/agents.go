@@ -118,8 +118,9 @@ Domains and ports:
   domains add <app> <domain> prints a TXT record that the user adds in their
   DNS, and a CNAME or A record that points the domain at the app. Show both to
   the user: you cannot change their DNS. domains check <app> <domain> --wait
-  exits 0 when the record is found, and the domain is served after the next
-  deploy. ports add <app> <container-port> opens a public TCP port for traffic
+  exits 0 when the TXT record is found and the domain points to the app. Deploy
+  only then: the certificate is requested at the deploy, and only again at the
+  next one. ports add <app> <container-port> opens a public TCP port for traffic
   that is not HTTP, and prints the address clients connect to.
 
 Good to know:

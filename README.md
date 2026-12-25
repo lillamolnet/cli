@@ -59,9 +59,9 @@ it: `my-blog` for `https://my-blog.lillamolnet.se`. Its id or name works too.
 | `lillamolnet env <app>` | Lists an app's environment variables by key. The values are never shown |
 | `lillamolnet env set <app> KEY=VALUE` | Sets a variable, or rotates a secret one. The value can also come on stdin. Takes effect at the next deploy |
 | `lillamolnet env unset <app> KEY` | Removes a variable. Takes effect at the next deploy |
-| `lillamolnet domains <app>` | Lists an app's custom domains, and whether each is verified |
+| `lillamolnet domains <app>` | Lists an app's custom domains, whether each is verified, and whether it points to the app in DNS (`dns_status`: ok, missing, wrong or unknown), with the record that is missing |
 | `lillamolnet domains add <app> <domain>` | Adds a custom domain, and prints the TXT record that verifies it. The domain is served once it is verified and the app has been deployed |
-| `lillamolnet domains check <app> <domain>` | Looks for the TXT record now, like the Check now button. `--wait` looks again every 30 seconds, for at most `--timeout` (default 30m) |
+| `lillamolnet domains check <app> <domain>` | Looks for the TXT record now, like the Check now button, and then checks that the domain points to the app with a CNAME record. Exits 0 when both are in place, and then it is time to deploy. `--wait` looks again every 30 seconds, for at most `--timeout` (default 30m) |
 | `lillamolnet domains remove <app> <domain>` | Removes a custom domain. It stops being served at the next deploy |
 | `lillamolnet ports <app>` | Lists an app's public TCP ports, for traffic that is not HTTP, with the address clients connect to |
 | `lillamolnet ports add <app> <container-port>` | Opens a public TCP port to a port in the app's container. The platform chooses the public port. Takes effect at the next deploy |
@@ -608,8 +608,9 @@ Domains and ports:
   domains add <app> <domain> prints a TXT record that the user adds in their
   DNS, and a CNAME or A record that points the domain at the app. Show both to
   the user: you cannot change their DNS. domains check <app> <domain> --wait
-  exits 0 when the record is found, and the domain is served after the next
-  deploy. ports add <app> <container-port> opens a public TCP port for traffic
+  exits 0 when the TXT record is found and the domain points to the app. Deploy
+  only then: the certificate is requested at the deploy, and only again at the
+  next one. ports add <app> <container-port> opens a public TCP port for traffic
   that is not HTTP, and prints the address clients connect to.
 
 Good to know:
