@@ -91,3 +91,30 @@ func TestAppsSetInvalidValueFromTheAPI(t *testing.T) {
 		t.Errorf("exit code = %d, stderr %q", code, stderr)
 	}
 }
+
+// Agent test 5 (2026-12-25): the agent tried --yes, then --auto-deploy main.
+func TestAppsSetAutoDeployBranchAndYes(t *testing.T) {
+	url, sent := settingsServer(t, 200, "app_settings_updated.json")
+
+	code, _, stderr := runWithAPI(t, url, "apps", "set", "bakery", "--auto-deploy=main", "--yes")
+	if code != exitOK {
+		t.Fatalf("exit code = %d, stderr %q", code, stderr)
+	}
+	if got := sent()[0]; got != `{"auto_deploy_branch":"main","auto_deploy_enabled":true}` {
+		t.Errorf("sent %s", got)
+	}
+
+	for _, args := range [][]string{
+		{"apps", "set", "bakery", "--auto-deploy", "main"},
+		{"apps", "set", "--auto-deploy", "main", "bakery"},
+		{"apps", "create", "--auto-deploy", "main", "--yes"},
+	} {
+		code, _, stderr := runWithAPI(t, url, args...)
+		if code != exitUsage || !strings.Contains(stderr, "--auto-deploy=main") {
+			t.Errorf("%v: exit code = %d, stderr %q", args, code, stderr)
+		}
+	}
+	if len(sent()) != 1 {
+		t.Errorf("sent %v", sent())
+	}
+}

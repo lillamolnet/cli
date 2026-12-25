@@ -126,6 +126,22 @@ func TestCheckFails(t *testing.T) {
 	}
 }
 
+// Agent test 5 (2026-12-25): EXPOSE 3000 and process.env.PORT is the usual
+// Node app, so check must not fail it.
+func TestCheckExposeWithoutPortVarWarns(t *testing.T) {
+	gitRepo(t, "https://github.com/example/bakery", map[string]string{
+		"Dockerfile": "FROM node:22-alpine\nEXPOSE 3000 7777\nCMD [\"node\", \"src/server.js\"]\n",
+	})
+
+	code, out, _ := runCheckJSON(t)
+	if code != exitOK || !out.OK {
+		t.Errorf("exit code = %d, ok = %v", code, out.OK)
+	}
+	if got := statuses(out)["port"]; got != checkWarning {
+		t.Errorf("port = %q: %+v", got, out.Checks)
+	}
+}
+
 func TestCheckNoDockerfileFindsOthers(t *testing.T) {
 	gitRepo(t, "", map[string]string{"docker/Dockerfile": "FROM node\n"})
 

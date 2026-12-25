@@ -53,7 +53,12 @@ func newAppsCreateCommand(opts *options) *cobra.Command {
 			"With --json the output is the app alone, so these steps are only here.\n\n" +
 			"Asks before creating, unless --yes is given. Without a terminal, --yes is\n" +
 			"required.",
-		Args: noArgs,
+		Args: func(cmd *cobra.Command, args []string) error {
+			if err := autoDeploySpaceError(cmd, autoDeploy, args, 0); err != nil {
+				return err
+			}
+			return noArgs(cmd, args)
+		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			settings, err := run.change(cmd.Flags())
 			if err != nil {

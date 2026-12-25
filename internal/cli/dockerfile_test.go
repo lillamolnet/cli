@@ -124,7 +124,7 @@ func TestPortCheck(t *testing.T) {
 		{"FROM node\nEXPOSE 4000\nCMD node a.js", checkOK},
 		{"FROM node\nCMD node a.js --port $PORT", checkOK},
 		{"FROM node\nENV PORT=3000\nEXPOSE 3000", checkWarning},
-		{"FROM node\nEXPOSE 80", checkError},
+		{"FROM node\nEXPOSE 80", checkWarning}, // the code may read PORT itself
 		{"FROM python\nCMD uvicorn main:app --port 80", checkError},
 		{"FROM python\nCMD uvicorn main:app --port 4000", checkOK},
 		{"FROM nginx:alpine\nCOPY . /usr/share/nginx/html", checkError},

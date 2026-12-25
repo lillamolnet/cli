@@ -45,7 +45,7 @@ it: `my-blog` for `https://my-blog.lillamolnet.se`. Its id or name works too.
 | `lillamolnet whoami` | Shows the user and the API key in use, with its scopes and expiry |
 | `lillamolnet apps` | Lists your apps, newest first |
 | `lillamolnet apps create` | Creates an app from the GitHub repository you are in, or the one in `--repo owner/repo`. The platform chooses the servers. `--name` and `--subdomain` default to the repository's name, and `--auto-deploy` deploys every push to the default branch, or to `--auto-deploy=<branch>`. When the Lilla Molnet GitHub app does not reach the repository, it opens a link where you install it, and waits. The app is not deployed |
-| `lillamolnet apps set <app>` | Changes an app's port (`--port`), health check (`--health-check`, `--health-check-path`, `--health-check-port`), name, description or auto deploy (`--auto-deploy[=branch]`, `--no-auto-deploy`). Only the flags you give change. Takes effect at the next deploy. `apps create` takes the same flags for the port and the health check |
+| `lillamolnet apps set <app>` | Changes an app's port (`--port`), health check (`--health-check`, `--health-check-path`, `--health-check-port`), name, description or auto deploy (`--auto-deploy[=branch]`, with an equals sign, and `--no-auto-deploy`). Only the flags you give change. Takes effect at the next deploy. It does not ask first, and takes `--yes` without effect. `apps create` takes the same flags for the port and the health check |
 | `lillamolnet apps delete <app>` | Deletes an app. Its containers, environment variables, domains and TCP ports are removed, and the subdomain is free. This cannot be undone. Databases and buckets are kept |
 | `lillamolnet status <app>` | Shows an app with its port, health check and limits, and its latest build and latest deploy. `<app>` is the subdomain, id or name |
 | `lillamolnet check [<app>]` | Checks that the repository in the current directory can be deployed, without deploying it. Without `<app>`, the app is found from the git remote. `--build` also builds and runs the image with Docker, and `--env-file` gives it env variables |
@@ -285,7 +285,7 @@ is left out.
   "ok": false,
   "checks": [
     { "name": "dockerfile", "status": "ok", "message": "Dockerfile in the repository root" },
-    { "name": "port", "status": "error", "message": "EXPOSE 80, but the platform sends traffic to port 4000. ..." }
+    { "name": "port", "status": "error", "message": "the command listens on port 80, but the platform sends traffic to port 4000. ..." }
   ]
 }
 ```

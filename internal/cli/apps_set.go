@@ -65,12 +65,12 @@ func (f *runFlags) change(flags *pflag.FlagSet) (api.SettingsChange, error) {
 func newAppsSetCommand(opts *options) *cobra.Command {
 	var run runFlags
 	var name, description, autoDeploy string
-	var noAutoDeploy bool
+	var noAutoDeploy, yes bool
 
 	cmd := &cobra.Command{
 		Use: "set <app>",
 		Example: "  lillamolnet apps set my-blog --health-check-path /health\n" +
-			"  lillamolnet apps set my-blog --port 8080 --auto-deploy main\n" +
+			"  lillamolnet apps set my-blog --port 8080 --auto-deploy=main\n" +
 			"  lillamolnet apps set mqtt-broker --health-check tcp --health-check-port 1883",
 		Annotations: map[string]string{scopeAnnotation: "read,apps:write"},
 		Short:       "Change an app's port, health check, name or auto deploy",
@@ -78,9 +78,15 @@ func newAppsSetCommand(opts *options) *cobra.Command {
 			"takes effect at the next deploy. lillamolnet status <app> shows them.\n\n" +
 			runFlagsHelp + "\n\n" +
 			"--auto-deploy deploys every push to the branch, or to the default branch without\n" +
-			"one. --no-auto-deploy turns it off. The subdomain and the repository are changed\n" +
-			"in the dashboard.",
-		Args: exactlyOne("app"),
+			"one. Give the branch with an equals sign: --auto-deploy=main. --no-auto-deploy\n" +
+			"turns it off. The subdomain and the repository are changed in the dashboard.\n\n" +
+			"apps set does not ask first, so --yes is accepted but changes nothing.",
+		Args: func(cmd *cobra.Command, args []string) error {
+			if err := autoDeploySpaceError(cmd, autoDeploy, args, 1); err != nil {
+				return err
+			}
+			return exactlyOne("app")(cmd, args)
+		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			change, err := run.change(cmd.Flags())
 			if err != nil {
@@ -138,7 +144,19 @@ func newAppsSetCommand(opts *options) *cobra.Command {
 	cmd.Flags().StringVar(&autoDeploy, "auto-deploy", "", "deploy every push to the branch. Without a branch, the default branch")
 	cmd.Flags().Lookup("auto-deploy").NoOptDefVal = autoDeployDefault
 	cmd.Flags().BoolVar(&noAutoDeploy, "no-auto-deploy", false, "stop deploying every push")
+	addYes(cmd, &yes)
 	return cmd
+}
+
+// autoDeploySpaceError explains --auto-deploy main, with a space: the branch
+// is optional, so it must follow an equals sign, and main became an argument.
+func autoDeploySpaceError(cmd *cobra.Command, autoDeploy string, args []string, want int) error {
+	if len(args) == want+1 && cmd.Flags().Changed("auto-deploy") && autoDeploy == autoDeployDefault {
+		return usageError{fmt.Errorf("give the branch with an equals sign, as in --auto-deploy=main. "+
+			"Without one, --auto-deploy is the default branch, and the branch became an extra argument: %s",
+			strings.Join(args, " "))}
+	}
+	return nil
 }
 
 // describeSettings is the port, health check and auto deploy, in one line.
