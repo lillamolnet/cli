@@ -2,6 +2,7 @@
   "data": [
     {
       "attributes": {
+        "certificate": "valid",
         "dns_status": "ok",
         "dns_target": "bakery.lillamolnet.se",
         "domain": "bakery.example",
@@ -18,6 +19,7 @@
     },
     {
       "attributes": {
+        "certificate": null,
         "dns_status": "missing",
         "dns_target": "bakery.lillamolnet.se",
         "domain": "www.bakery.example",

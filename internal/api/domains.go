@@ -22,6 +22,10 @@ type Domain struct {
 	// (control_plane 103). Both are empty from an API before 103.
 	DNSTarget string
 	DNSStatus string
+	// Certificate is whether the domain has a valid certificate: valid,
+	// pending or unreachable, and empty until it is verified, or from an API
+	// before control_plane 103 step 2.
+	Certificate string
 }
 
 type domainAttributes struct {
@@ -32,6 +36,7 @@ type domainAttributes struct {
 	VerificationToken  *string  `json:"verification_token"`
 	DNSTarget          *string  `json:"dns_target"`
 	DNSStatus          *string  `json:"dns_status"`
+	Certificate        *string  `json:"certificate"`
 }
 
 func toDomain(r resource[domainAttributes]) Domain {
@@ -45,6 +50,7 @@ func toDomain(r resource[domainAttributes]) Domain {
 		VerificationToken:  deref(a.VerificationToken),
 		DNSTarget:          deref(a.DNSTarget),
 		DNSStatus:          deref(a.DNSStatus),
+		Certificate:        deref(a.Certificate),
 	}
 }
 

@@ -29,6 +29,9 @@ type domainJSON struct {
 	// (control_plane 103). Null from an older platform.
 	DNSTarget *string `json:"dns_target"`
 	DNSStatus *string `json:"dns_status"`
+	// Certificate is valid, pending or unreachable, and null until the
+	// domain is verified (control_plane 103).
+	Certificate *string `json:"certificate"`
 }
 
 // domainChangeJSON is the --json output of domains add, check and remove.
@@ -47,6 +50,7 @@ func toDomainJSON(d api.Domain) domainJSON {
 		Domain: d.Domain, Verified: d.Verified, VerifiedAt: d.VerifiedAt,
 		TXTName: optional(d.VerificationRecord), TXTValue: optional(d.VerificationToken),
 		DNSTarget: optional(d.DNSTarget), DNSStatus: optional(d.DNSStatus),
+		Certificate: optional(d.Certificate),
 	}
 }
 
@@ -55,11 +59,13 @@ func newDomainsCommand(opts *options) *cobra.Command {
 		Use:         "domains <app>",
 		Annotations: map[string]string{scopeAnnotation: "read"},
 		Short:       "List, add, check and remove an app's custom domains",
-		Long: "List an app's custom domains, whether each is verified, and whether it points\n" +
-			"to the app in DNS.\n\n" +
+		Long: "List an app's custom domains, whether each is verified, whether it points to\n" +
+			"the app in DNS, and whether it has a valid certificate.\n\n" +
 			"A domain is served once it is verified with a TXT record, points to the app\n" +
 			"with a CNAME record, and the app has been deployed after that. domains add\n" +
-			"prints the records.",
+			"prints the records. The certificate is requested at the deploy, and only again\n" +
+			"at the next one, so a domain that has no certificate while it points to the app\n" +
+			"needs another deploy.",
 		Example: "  lillamolnet domains my-blog",
 		Args:    exactlyOne("app"),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -90,7 +96,8 @@ func newDomainsCommand(opts *options) *cobra.Command {
 				return err
 			}
 			w := tabwriter.NewWriter(opts.stdout, 0, 0, 2, ' ', 0)
-			fmt.Fprintln(w, "DOMAIN\tVERIFIED\tDNS\tRECORD TO ADD")
+			fmt.Fprintln(w, "DOMAIN\tVERIFIED\tDNS\tCERTIFICATE\tRECORD TO ADD")
+			var redeploy []string
 			for _, d := range domains {
 				record := "-"
 				switch {
@@ -99,9 +106,20 @@ func newDomainsCommand(opts *options) *cobra.Command {
 				case d.DNSStatus != "" && d.DNSStatus != "ok" && d.DNSTarget != "":
 					record = "CNAME " + d.Domain + " " + d.DNSTarget
 				}
-				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", d.Domain, yesNo(d.Verified), dash(d.DNSStatus), record)
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", d.Domain, yesNo(d.Verified), dash(d.DNSStatus), dash(d.Certificate), record)
+				if d.DNSStatus == "ok" && d.Certificate == "pending" {
+					redeploy = append(redeploy, d.Domain)
+				}
 			}
-			return w.Flush()
+			if err := w.Flush(); err != nil {
+				return err
+			}
+			if len(redeploy) > 0 {
+				_, err := fmt.Fprintf(opts.stdout, "\n%s points to the app but has no certificate yet. It is requested at a deploy: lillamolnet deploy %s --wait\n",
+					strings.Join(redeploy, " and "), app.Subdomain)
+				return err
+			}
+			return nil
 		},
 	}
 
@@ -228,6 +246,10 @@ func newDomainsCheckCommand(opts *options) *cobra.Command {
 				return json.NewEncoder(opts.stdout).Encode(domainChangeJSON{
 					App: app.Subdomain, Result: "verified", Domain: toDomainJSON(domain),
 				})
+			}
+			if domain.Certificate == "valid" {
+				_, err = fmt.Fprintf(opts.stdout, "%s is verified, points to the app and has a valid certificate.\n", domain.Domain)
+				return err
 			}
 			_, err = fmt.Fprintf(opts.stdout, "%s is verified and points to the app. Deploy the app to start serving it: lillamolnet deploy %s\n",
 				domain.Domain, app.Subdomain)

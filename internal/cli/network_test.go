@@ -398,6 +398,24 @@ func TestDomainsShowsTheMissingRecord(t *testing.T) {
 	}
 }
 
+// A domain that points to the app but got no certificate at the deploy
+// needs another deploy (control_plane 103).
+func TestDomainsSaysWhenToDeployAgain(t *testing.T) {
+	pending := `{"data":[{"type":"domain","id":"d1","attributes":{"domain":"bakery.example","verified":true,` +
+		`"verified_at":"2026-12-20T11:00:00Z","verification_record":"_lillamolnet-challenge.bakery.example",` +
+		`"verification_token":"x","dns_target":"bakery.lillamolnet.se","dns_status":"ok","certificate":"pending"}}]}`
+	s := newRouteServer(t, map[string]route{"GET " + bakeryApp + "/domains": {200, pending}})
+
+	code, stdout, stderr := runWithAPI(t, s.url, "domains", "bakery")
+	if code != exitOK {
+		t.Fatalf("exit code = %d, stderr %q", code, stderr)
+	}
+	if !strings.Contains(stdout, "bakery.example points to the app but has no certificate yet") ||
+		!strings.Contains(stdout, "lillamolnet deploy bakery --wait") {
+		t.Errorf("stdout = %q", stdout)
+	}
+}
+
 func TestDomainsRemove(t *testing.T) {
 	s := newRouteServer(t, map[string]route{
 		"GET " + bakeryApp + "/domains":                     {200, "domains.json"},

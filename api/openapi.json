@@ -633,6 +633,11 @@
             "additionalProperties": false,
             "description": "An attributes object for a domain",
             "properties": {
+              "certificate": {
+                "description": "Whether the domain has a valid certificate: valid, pending (none yet) or unreachable, and null until the domain is verified. The certificate is requested at a deploy, and only again at the next one, so pending after a deploy while dns_status is ok means: deploy again. Field included by default.",
+                "nullable": true,
+                "type": "string"
+              },
               "dns_status": {
                 "description": "Whether the domain points to the app: ok, missing (no address yet), wrong (it points elsewhere) or unknown. Deploy once it is ok. Field included by default.",
                 "nullable": true,
@@ -1366,12 +1371,12 @@
             "schema": {
               "additionalProperties": true,
               "example": {
-                "domain": "domain,verified,verified_at,verification_record,verification_token,dns_target,dns_status"
+                "domain": "domain,verified,verified_at,verification_record,verification_token,dns_target,dns_status,certificate"
               },
               "properties": {
                 "domain": {
                   "description": "Comma separated field names for domain",
-                  "example": "domain,verified,verified_at,verification_record,verification_token,dns_target,dns_status",
+                  "example": "domain,verified,verified_at,verification_record,verification_token,dns_target,dns_status,certificate",
                   "type": "string"
                 }
               },

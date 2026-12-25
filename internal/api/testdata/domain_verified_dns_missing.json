@@ -1,6 +1,7 @@
 {
   "data": {
     "attributes": {
+      "certificate": "pending",
       "dns_status": "missing",
       "dns_target": "bakery.lillamolnet.se",
       "domain": "www.bakery.example",
