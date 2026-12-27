@@ -247,10 +247,12 @@ are `null` for an app that has never been built.
 platform could not read it. `state` is `running`, `restarting`, `paused`,
 `exited`, `missing` (the container of the running deploy is gone: deploy
 again), `stopped` or `not_deployed`. `restarts_since_deploy` starts from 0 at
-each deploy. `oom_killed` says whether the main process last stopped because
-the app ran out of memory, and `oom_kills` counts every process the kernel
-killed for lack of memory since the container last started, workers too.
-`health` is the image's own `HEALTHCHECK`, or `null`. `memory_mb` (MiB),
+each deploy. `exit_code` and `oom_killed` say why the main process last
+stopped, also after a restart, and `oom_kills` counts every process the kernel
+killed for lack of memory since the deploy, workers too. They come from the
+server's recent container events, which reach back days, and are `null` when
+the server no longer remembers. `health` is the image's own `HEALTHCHECK`, or
+`null`. `memory_mb` (MiB),
 `cpu_percent` (of one CPU) and `pids` are only there while the container runs,
 and the limits always.
 

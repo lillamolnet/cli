@@ -50,7 +50,7 @@ func TestStatus(t *testing.T) {
 			"Health check:   http /health\n",
 			"Container:      running since 2026-12-27 10:02 UTC, 3 restarts since the deploy\n",
 			"Last exit: out of memory, killed by the kernel, 2026-12-27 10:01 UTC\n",
-			"1 process killed for lack of memory since it started\n",
+			"1 process killed for lack of memory since the deploy\n",
 			"Memory:         471 of 512 MB (92 %), close to the limit\n",
 			"CPU:            24 % of 1 CPU\n",
 			"Processes:      31 of 256\n",
@@ -275,6 +275,25 @@ func TestStatusJSONContainer(t *testing.T) {
 		if got.Container["state"] != tc.want || got.Container["memory_mb"] != 471.2 ||
 			got.Container["oom_killed"] != true || got.Container["memory_limit_mb"] != 512.0 {
 			t.Errorf("container = %v", got.Container)
+		}
+	}
+}
+
+func TestDescribeLastExit(t *testing.T) {
+	at := time.Date(2026, 12, 27, 21, 21, 59, 0, time.UTC)
+	yes, code := true, 1
+
+	for _, tc := range []struct {
+		h    api.Health
+		want string
+	}{
+		{api.Health{}, ""},
+		{api.Health{FinishedAt: &at, OOMKilled: &yes}, "Last exit: out of memory, killed by the kernel, 2026-12-27 21:21 UTC"},
+		{api.Health{FinishedAt: &at, ExitCode: &code}, "Last exit: exit code 1, 2026-12-27 21:21 UTC"},
+		{api.Health{FinishedAt: &at}, "Last exit: the cause is no longer known, 2026-12-27 21:21 UTC"},
+	} {
+		if got := describeLastExit(&tc.h); got != tc.want {
+			t.Errorf("%+v: %q, want %q", tc.h, got, tc.want)
 		}
 	}
 }

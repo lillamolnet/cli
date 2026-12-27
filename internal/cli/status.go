@@ -221,10 +221,10 @@ func printContainer(w io.Writer, app api.App, h *api.Health) {
 	if line := describeLastExit(h); line != "" {
 		fmt.Fprintf(w, "\t%s\n", line)
 	}
-	// The kernel's count since the container last started. It also has
-	// workers that the main process survived, which oom_killed does not.
+	// Since the deploy, the main process and workers, as far as the server
+	// remembers.
 	if h.OOMKills != nil && *h.OOMKills > 0 {
-		fmt.Fprintf(w, "\t%s killed for lack of memory since it started\n",
+		fmt.Fprintf(w, "\t%s killed for lack of memory since the deploy\n",
 			plural(*h.OOMKills, "process", "processes"))
 	}
 	if h.Health != nil {
@@ -279,17 +279,19 @@ func describeContainer(app api.App, h *api.Health) string {
 }
 
 // describeLastExit says why the main process last stopped, or "" when it
-// never has.
+// never has. The server only remembers why for a few days.
 func describeLastExit(h *api.Health) string {
 	if h.FinishedAt == nil {
 		return ""
 	}
-	why := "exit code 0"
+	var why string
 	switch {
 	case h.OOMKilled != nil && *h.OOMKilled:
 		why = "out of memory, killed by the kernel"
 	case h.ExitCode != nil:
 		why = "exit code " + strconv.Itoa(*h.ExitCode)
+	default:
+		why = "the cause is no longer known"
 	}
 	return "Last exit: " + why + ", " + formatTime(*h.FinishedAt)
 }

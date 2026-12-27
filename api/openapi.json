@@ -2712,7 +2712,7 @@
       "get": {
         "callbacks": {},
         "deprecated": false,
-        "description": "Needs the read scope. How the app's container is doing right now, read from its server when you ask: whether it runs, how many times it restarted since the last deploy, whether it ran out of memory, and memory, CPU and processes against the app's limits. Look here first when an app misbehaves, before the logs. A stopped app is state stopped and an app that was never deployed not_deployed, without the other fields. missing means the container for the running deploy is gone: deploy again. Memory, CPU and processes are only there while the container runs. 502 build_server_unreachable when the server cannot be asked right now.",
+        "description": "Needs the read scope. How the app's container is doing right now, read from its server when you ask: whether it runs, how many times it restarted since the last deploy, whether it ran out of memory, and memory, CPU and processes against the app's limits. Why it last stopped comes from the server's recent container events, which reach back days, but not past the server's last restart. Look here first when an app misbehaves, before the logs. A stopped app is state stopped and an app that was never deployed not_deployed, without the other fields. missing means the container for the running deploy is gone: deploy again. Memory, CPU and processes are only there while the container runs. 502 build_server_unreachable when the server cannot be asked right now.",
         "operationId": "get_app_health",
         "parameters": [
           {
@@ -2748,7 +2748,8 @@
                               "type": "number"
                             },
                             "exit_code": {
-                              "description": "The main process's exit code the last time it stopped",
+                              "description": "The main process's exit code the last time it stopped, 137 when it was killed. null when it never stopped, or the server no longer remembers",
+                              "nullable": true,
                               "type": "integer"
                             },
                             "finished_at": {
@@ -2772,11 +2773,12 @@
                               "type": "number"
                             },
                             "oom_killed": {
-                              "description": "Whether the main process was last stopped because the app ran out of memory",
+                              "description": "Whether the main process last stopped because the app ran out of memory, also after Docker restarted it. null when the server no longer remembers why it stopped",
+                              "nullable": true,
                               "type": "boolean"
                             },
                             "oom_kills": {
-                              "description": "Processes the kernel killed for lack of memory since the container last started, also workers that oom_killed does not see. null when it cannot be read",
+                              "description": "Processes the kernel killed for lack of memory since the deploy, the main process and workers, as far as the server remembers. null when it cannot be read",
                               "nullable": true,
                               "type": "integer"
                             },
