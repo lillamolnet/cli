@@ -13,10 +13,21 @@ import (
 // The apps list has Bakery with the same id as the status fixture.
 func statusServer(t *testing.T) string {
 	t.Helper()
-	return apiServer(t, map[string]string{
+	return statusServerWithHealth(t, "app_health.json")
+}
+
+// statusServerWithHealth answers the container's health with the fixture, or
+// 404 for "".
+func statusServerWithHealth(t *testing.T, health string) string {
+	t.Helper()
+	routes := map[string]string{
 		"/api/v1/apps": "apps_for_status.json",
 		"/api/v1/apps/fdf37127-5906-4c4c-9005-4da8cf355adb": "app_status.json",
-	}, 404, `{"errors":[{"status":"404","code":"not_found","detail":"not found"}]}`)
+	}
+	if health != "" {
+		routes["/api/v1/apps/fdf37127-5906-4c4c-9005-4da8cf355adb/health"] = health
+	}
+	return apiServer(t, routes, 404, `{"errors":[{"status":"404","code":"not_found","detail":"not found"}]}`)
 }
 
 func TestStatus(t *testing.T) {
@@ -37,7 +48,12 @@ func TestStatus(t *testing.T) {
 			"deployed, 2026-10-01 10:03 UTC, commit abc1234",
 			"Port:           4000\n",
 			"Health check:   http /health\n",
-			"Limits:         512 MB memory, 1 CPU, 256 processes\n",
+			"Container:      running since 2026-12-27 10:02 UTC, 3 restarts since the deploy\n",
+			"Last exit: out of memory, killed by the kernel, 2026-12-27 10:01 UTC\n",
+			"1 process killed for lack of memory since it started\n",
+			"Memory:         471 of 512 MB (92 %), close to the limit\n",
+			"CPU:            24 % of 1 CPU\n",
+			"Processes:      31 of 256\n",
 		} {
 			if !strings.Contains(stdout, want) {
 				t.Errorf("%s: stdout has no %q:\n%s", ref, want, stdout)
@@ -181,7 +197,7 @@ func TestStatusBuildNotSent(t *testing.T) {
 	for _, tc := range cases {
 		var out bytes.Buffer
 		status := api.AppStatus{App: api.App{Name: "Bakery", Subdomain: "bakery"}, LatestBuild: &tc.build}
-		if err := printStatus(&out, status); err != nil {
+		if err := printStatus(&out, status, nil); err != nil {
 			t.Fatal(err)
 		}
 		for _, want := range tc.want {
@@ -193,8 +209,72 @@ func TestStatusBuildNotSent(t *testing.T) {
 
 	var out bytes.Buffer
 	failed := api.Build{Status: "failed", ErrorReason: "docker_build_failed"}
-	_ = printStatus(&out, api.AppStatus{App: api.App{Subdomain: "bakery"}, LatestBuild: &failed})
+	_ = printStatus(&out, api.AppStatus{App: api.App{Subdomain: "bakery"}, LatestBuild: &failed}, nil)
 	if strings.Contains(out.String(), "build server") || strings.Contains(out.String(), "Deploy again") {
 		t.Errorf("a build that failed on the build server is not a push that was never sent:\n%s", out.String())
+	}
+}
+
+// control_plane 097: without usage the limits stand alone, and a container
+// that cannot be read is not an error.
+func TestStatusContainer(t *testing.T) {
+	cases := []struct {
+		health string
+		want   []string
+		absent []string
+	}{
+		{"app_health_stopped.json",
+			[]string{"Container:      stopped\n", "Limits:         512 MB memory, 1 CPU, 256 processes\n"},
+			[]string{"Memory:", "Last exit"}},
+		{"",
+			[]string{"Container:      unknown, the platform could not read it right now\n", "Limits:"},
+			[]string{"Memory:"}},
+	}
+
+	for _, tc := range cases {
+		code, stdout, stderr := runWithAPI(t, statusServerWithHealth(t, tc.health), "status", "bakery")
+		if code != exitOK {
+			t.Fatalf("%q: exit code = %d, stderr %q", tc.health, code, stderr)
+		}
+		for _, want := range tc.want {
+			if !strings.Contains(stdout, want) {
+				t.Errorf("%q: stdout has no %q:\n%s", tc.health, want, stdout)
+			}
+		}
+		for _, absent := range tc.absent {
+			if strings.Contains(stdout, absent) {
+				t.Errorf("%q: stdout has %q:\n%s", tc.health, absent, stdout)
+			}
+		}
+	}
+}
+
+func TestStatusJSONContainer(t *testing.T) {
+	for _, tc := range []struct {
+		health string
+		want   any
+	}{{"app_health.json", "running"}, {"", nil}} {
+		code, stdout, _ := runWithAPI(t, statusServerWithHealth(t, tc.health), "status", "bakery", "--json")
+		if code != exitOK {
+			t.Fatalf("exit code = %d", code)
+		}
+
+		var got struct {
+			Container map[string]any `json:"container"`
+		}
+		if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+			t.Fatalf("not JSON: %v\n%s", err, stdout)
+		}
+
+		if tc.want == nil {
+			if got.Container != nil {
+				t.Errorf("container = %v, want null", got.Container)
+			}
+			continue
+		}
+		if got.Container["state"] != tc.want || got.Container["memory_mb"] != 471.2 ||
+			got.Container["oom_killed"] != true || got.Container["memory_limit_mb"] != 512.0 {
+			t.Errorf("container = %v", got.Container)
+		}
 	}
 }

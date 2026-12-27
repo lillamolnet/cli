@@ -47,7 +47,7 @@ it: `my-blog` for `https://my-blog.lillamolnet.se`. Its id or name works too.
 | `lillamolnet apps create` | Creates an app from the GitHub repository you are in, or the one in `--repo owner/repo`. The platform chooses the servers. `--name` and `--subdomain` default to the repository's name, and `--auto-deploy` deploys every push to the default branch, or to `--auto-deploy=<branch>`. When the Lilla Molnet GitHub app does not reach the repository, it opens a link where you install it, and waits. The app is not deployed |
 | `lillamolnet apps set <app>` | Changes an app's port (`--port`), health check (`--health-check`, `--health-check-path`, `--health-check-port`), name, description or auto deploy (`--auto-deploy[=branch]`, with an equals sign, and `--no-auto-deploy`). Only the flags you give change. Takes effect at the next deploy. It does not ask first, and takes `--yes` without effect. `apps create` takes the same flags for the port and the health check |
 | `lillamolnet apps delete <app>` | Deletes an app. Its containers, environment variables, domains and TCP ports are removed, and the subdomain is free. This cannot be undone. Databases and buckets are kept |
-| `lillamolnet status <app>` | Shows an app with its port, health check and limits, and its latest build and latest deploy. `<app>` is the subdomain, id or name |
+| `lillamolnet status <app>` | Shows an app with its port and health check, how its container is doing right now (running, restarts since the deploy, out of memory, and memory, CPU and processes against its limits), and its latest build and latest deploy. `<app>` is the subdomain, id or name |
 | `lillamolnet check [<app>]` | Checks that the repository in the current directory can be deployed, without deploying it. Without `<app>`, the app is found from the git remote. `--build` also builds and runs the image with Docker, and `--env-file` gives it env variables |
 | `lillamolnet builds <app>` | Lists an app's builds, newest first. `--limit` sets how many, at most 100 |
 | `lillamolnet builds retry <build>` | Sends a build again that never reached the build server, like the Try again button. Only such a build can be: its error starts with `not_sent`. `--wait` as for `deploy` |
@@ -239,9 +239,20 @@ reached already, so that no link was made. The link is on stderr.
 ```
 
 `status --json` has the app, in the same format as `apps --json`, its latest
-build and its latest deploy. The latest deploy can belong to an older build
-than the latest, for example when the latest build failed. Both are `null` for
-an app that has never been built.
+build, its latest deploy and its container. The latest deploy can belong to an
+older build than the latest, for example when the latest build failed. Both
+are `null` for an app that has never been built.
+
+`container` is read from the app's server when you ask, and is `null` when the
+platform could not read it. `state` is `running`, `restarting`, `paused`,
+`exited`, `missing` (the container of the running deploy is gone: deploy
+again), `stopped` or `not_deployed`. `restarts_since_deploy` starts from 0 at
+each deploy. `oom_killed` says whether the main process last stopped because
+the app ran out of memory, and `oom_kills` counts every process the kernel
+killed for lack of memory since the container last started, workers too.
+`health` is the image's own `HEALTHCHECK`, or `null`. `memory_mb` (MiB),
+`cpu_percent` (of one CPU) and `pids` are only there while the container runs,
+and the limits always.
 
 ```json
 {
@@ -265,6 +276,22 @@ an app that has never been built.
     "started_at": "2026-10-01T10:03:10Z",
     "finished_at": "2026-10-01T10:03:40Z",
     "build": { "id": "556cad24-fb5f-4ece-903c-3c534f7126d5", "status": "success", "commit": "abc1234def", "...": "..." }
+  },
+  "container": {
+    "state": "running",
+    "restarts_since_deploy": 3,
+    "oom_killed": true,
+    "oom_kills": 1,
+    "exit_code": 137,
+    "started_at": "2026-12-27T10:02:00Z",
+    "finished_at": "2026-12-27T10:01:58Z",
+    "health": null,
+    "memory_mb": 471.2,
+    "cpu_percent": 23.5,
+    "pids": 31,
+    "memory_limit_mb": 512,
+    "cpu_limit": 1,
+    "pids_limit": 256
   }
 }
 ```
@@ -487,7 +514,8 @@ Health check:
   - Then the container must keep running for 10 s without a restart, and
     answer again.
 
-lillamolnet status <app> shows the app's port, health check and limits.
+lillamolnet status <app> shows the app's port, health check and limits, and
+how its container is doing.
 ```
 
 ## For coding agents
@@ -498,7 +526,8 @@ lillamolnet status <app> shows the app's port, health check and limits.
 Workflow:
   lillamolnet whoami --json            who is logged in, and the key's scopes
   lillamolnet apps --json              the apps. <app> is the subdomain
-  lillamolnet status <app> --json      latest build and deploy, with commit
+  lillamolnet status <app> --json      the container right now, and the latest
+                                       build and deploy
   lillamolnet apps create --yes        an app from the GitHub repo here
   lillamolnet check --json             whether the repo here can be deployed
   lillamolnet deploy <app> --wait      build and deploy, and wait for the result
@@ -616,6 +645,10 @@ Domains and ports:
   prints the address clients connect to.
 
 Good to know:
+  - When an app misbehaves, run status <app> first, before logs. It says
+    whether the container runs, how many times it restarted since the
+    deploy, whether it ran out of memory, and memory, CPU and processes
+    against the app's limits.
   - deploy --wait exits 0 when the new version is live, 7 when the build
     failed and 8 when the deploy failed. build-logs shows why.
   - When the latest deploy broke a working app, roll back first with

@@ -16,9 +16,30 @@ import (
 
 // statusJSON is the --json output of status. It is a stable contract.
 type statusJSON struct {
-	App          appJSON     `json:"app"`
-	LatestBuild  *buildJSON  `json:"latest_build"`
-	LatestDeploy *deployJSON `json:"latest_deploy"`
+	App          appJSON        `json:"app"`
+	LatestBuild  *buildJSON     `json:"latest_build"`
+	LatestDeploy *deployJSON    `json:"latest_deploy"`
+	Container    *containerJSON `json:"container"`
+}
+
+// containerJSON is how the app's container is doing right now
+// (control_plane 097), or null in status --json when the platform could not
+// ask its server.
+type containerJSON struct {
+	State               string     `json:"state"`
+	RestartsSinceDeploy *int       `json:"restarts_since_deploy"`
+	OOMKilled           *bool      `json:"oom_killed"`
+	OOMKills            *int       `json:"oom_kills"`
+	ExitCode            *int       `json:"exit_code"`
+	StartedAt           *time.Time `json:"started_at"`
+	FinishedAt          *time.Time `json:"finished_at"`
+	Health              *string    `json:"health"`
+	MemoryMB            *float64   `json:"memory_mb"`
+	CPUPercent          *float64   `json:"cpu_percent"`
+	Pids                *int       `json:"pids"`
+	MemoryLimitMB       int        `json:"memory_limit_mb"`
+	CPULimit            float64    `json:"cpu_limit"`
+	PidsLimit           int        `json:"pids_limit"`
 }
 
 type buildJSON struct {
@@ -53,8 +74,13 @@ func newStatusCommand(opts *options) *cobra.Command {
 	return &cobra.Command{
 		Use:         "status <app>",
 		Annotations: map[string]string{scopeAnnotation: "read"},
-		Short:       "Show an app with its latest build and deploy",
-		Long: "Show an app with its latest build and its latest deploy.\n\n" +
+		Short:       "Show an app, its container, and its latest build and deploy",
+		Long: "Show an app, how its container is doing right now, and its latest build and\n" +
+			"its latest deploy.\n\n" +
+			"The container line says whether it runs, how many times it restarted since\n" +
+			"the deploy and whether it ran out of memory, with memory, CPU and processes\n" +
+			"against the app's limits. Look here first when an app misbehaves, before the\n" +
+			"logs.\n\n" +
 			"The latest deploy can belong to an older build than the latest, for example\n" +
 			"when the latest build failed.",
 		Example: "  lillamolnet status my-blog\n  lillamolnet status my-blog --json",
@@ -75,14 +101,22 @@ func newStatusCommand(opts *options) *cobra.Command {
 				return err
 			}
 
+			// The container is read from its server. When that fails the rest
+			// is still worth showing, and the exit code stays the same.
+			var health *api.Health
+			if h, err := client.AppHealth(cmd.Context(), app.ID); err == nil {
+				health = &h
+			}
+
 			if opts.json {
 				return json.NewEncoder(opts.stdout).Encode(statusJSON{
 					App:          toAppJSON(status.App),
 					LatestBuild:  toBuildJSON(status.LatestBuild),
 					LatestDeploy: toDeployJSON(status.LatestDeploy),
+					Container:    toContainerJSON(health),
 				})
 			}
-			return printStatus(opts.stdout, status)
+			return printStatus(opts.stdout, status, health)
 		},
 	}
 }
@@ -122,7 +156,7 @@ func resolveApp(ctx context.Context, client *api.Client, ref string) (api.App, e
 	}
 }
 
-func printStatus(out io.Writer, status api.AppStatus) error {
+func printStatus(out io.Writer, status api.AppStatus, health *api.Health) error {
 	app := status.App
 	w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
 
@@ -131,11 +165,14 @@ func printStatus(out io.Writer, status api.AppStatus) error {
 		fmt.Fprintf(w, "URL:\t%s\n", app.URL)
 	}
 	fmt.Fprintf(w, "State:\t%s\n", deployedState(app, status.LatestDeploy))
+	printContainer(w, app, health)
 	fmt.Fprintf(w, "Repo:\t%s\n", app.RepoURL)
 	if s := app.Settings; s.ContainerPort != 0 {
 		fmt.Fprintf(w, "Port:\t%d\n", s.ContainerPort)
 		fmt.Fprintf(w, "Health check:\t%s\n", describeHealthCheck(s))
-		fmt.Fprintf(w, "Limits:\t%s\n", describeLimits(s))
+		if health == nil || health.MemoryMB == nil {
+			fmt.Fprintf(w, "Limits:\t%s\n", describeLimits(s))
+		}
 	}
 
 	if b := status.LatestBuild; b != nil {
@@ -169,6 +206,102 @@ func printStatus(out io.Writer, status api.AppStatus) error {
 	return w.Flush()
 }
 
+// memoryWarning is the share of the memory limit from which status warns.
+const memoryWarning = 0.9
+
+// printContainer writes how the container is doing, and its usage against the
+// app's limits while it runs.
+func printContainer(w io.Writer, app api.App, h *api.Health) {
+	if h == nil {
+		fmt.Fprintf(w, "Container:\tunknown, the platform could not read it right now\n")
+		return
+	}
+
+	fmt.Fprintf(w, "Container:\t%s\n", describeContainer(app, h))
+	if line := describeLastExit(h); line != "" {
+		fmt.Fprintf(w, "\t%s\n", line)
+	}
+	// The kernel's count since the container last started. It also has
+	// workers that the main process survived, which oom_killed does not.
+	if h.OOMKills != nil && *h.OOMKills > 0 {
+		fmt.Fprintf(w, "\t%s killed for lack of memory since it started\n",
+			plural(*h.OOMKills, "process", "processes"))
+	}
+	if h.Health != nil {
+		fmt.Fprintf(w, "\tThe image's own health check: %s\n", *h.Health)
+	}
+
+	if h.MemoryMB != nil {
+		line := fmt.Sprintf("%.0f of %d MB (%.0f %%)", *h.MemoryMB, h.MemoryLimitMB,
+			100**h.MemoryMB/float64(h.MemoryLimitMB))
+		if *h.MemoryMB >= memoryWarning*float64(h.MemoryLimitMB) {
+			line += ", close to the limit"
+		}
+		fmt.Fprintf(w, "Memory:\t%s\n", line)
+	}
+	if h.CPUPercent != nil {
+		fmt.Fprintf(w, "CPU:\t%.0f %% of %s\n", *h.CPUPercent, describeCPUs(h.CPULimit))
+	}
+	if h.Pids != nil {
+		fmt.Fprintf(w, "Processes:\t%d of %d\n", *h.Pids, h.PidsLimit)
+	}
+}
+
+// describeContainer is "running since 2026-12-27 10:02 UTC, 3 restarts since
+// the deploy".
+func describeContainer(app api.App, h *api.Health) string {
+	var line string
+	switch h.State {
+	case api.HealthRunning:
+		line = "running"
+		if h.StartedAt != nil {
+			line += " since " + formatTime(*h.StartedAt)
+		}
+	case api.HealthRestarting:
+		line = "restarting: it stopped, and is started again"
+	case api.HealthExited:
+		line = "not running"
+	case api.HealthMissing:
+		return "missing: the container of the running deploy is gone. Deploy again with: lillamolnet deploy " +
+			app.Subdomain
+	case api.HealthStopped:
+		return "stopped"
+	case api.HealthNotDeployed:
+		return "none, the app has not been deployed"
+	default:
+		line = h.State
+	}
+
+	if h.RestartsSinceDeploy != nil && *h.RestartsSinceDeploy > 0 {
+		line += ", " + plural(*h.RestartsSinceDeploy, "restart", "restarts") + " since the deploy"
+	}
+	return line
+}
+
+// describeLastExit says why the main process last stopped, or "" when it
+// never has.
+func describeLastExit(h *api.Health) string {
+	if h.FinishedAt == nil {
+		return ""
+	}
+	why := "exit code 0"
+	switch {
+	case h.OOMKilled != nil && *h.OOMKilled:
+		why = "out of memory, killed by the kernel"
+	case h.ExitCode != nil:
+		why = "exit code " + strconv.Itoa(*h.ExitCode)
+	}
+	return "Last exit: " + why + ", " + formatTime(*h.FinishedAt)
+}
+
+func toContainerJSON(h *api.Health) *containerJSON {
+	if h == nil {
+		return nil
+	}
+	c := containerJSON(*h)
+	return &c
+}
+
 // describeHealthCheck says what a deploy waits for: "http /health", "http /",
 // "tcp" or "tcp 5000". A tcp check has its own port only when it differs
 // from the container port.
@@ -187,11 +320,16 @@ func describeHealthCheck(s api.Settings) string {
 
 // describeLimits is "512 MB memory, 1 CPU, 256 processes".
 func describeLimits(s api.Settings) string {
-	cpus := strconv.FormatFloat(s.CPULimit, 'f', -1, 64) + " CPU"
-	if s.CPULimit > 1 {
+	return fmt.Sprintf("%d MB memory, %s, %d processes", s.MemoryLimitMB, describeCPUs(s.CPULimit), s.PidsLimit)
+}
+
+// describeCPUs is "1 CPU" or "2 CPUs".
+func describeCPUs(n float64) string {
+	cpus := strconv.FormatFloat(n, 'f', -1, 64) + " CPU"
+	if n > 1 {
 		cpus += "s"
 	}
-	return fmt.Sprintf("%d MB memory, %s, %d processes", s.MemoryLimitMB, cpus, s.PidsLimit)
+	return cpus
 }
 
 func describeBuild(b *api.Build) string {

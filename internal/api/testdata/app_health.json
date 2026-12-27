@@ -1,0 +1,23 @@
+{
+  "data": {
+    "type": "app_health",
+    "id": "fdf37127-5906-4c4c-9005-4da8cf355adb",
+    "attributes": {
+      "state": "running",
+      "restarts_since_deploy": 3,
+      "oom_killed": true,
+      "oom_kills": 1,
+      "exit_code": 137,
+      "started_at": "2026-12-27T10:02:00.123456Z",
+      "finished_at": "2026-12-27T10:01:58Z",
+      "health": null,
+      "memory_mb": 471.2,
+      "cpu_percent": 23.5,
+      "pids": 31,
+      "memory_limit_mb": 512,
+      "cpu_limit": 1.0,
+      "pids_limit": 256
+    }
+  },
+  "jsonapi": {"version": "1.0"}
+}

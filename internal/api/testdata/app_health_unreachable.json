@@ -1,0 +1,10 @@
+{
+  "errors": [
+    {
+      "status": "502",
+      "code": "build_server_unreachable",
+      "title": "Bad Gateway",
+      "detail": "The platform could not read the app's container right now. Try again"
+    }
+  ]
+}

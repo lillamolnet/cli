@@ -5,7 +5,18 @@
         "content": {
           "application/vnd.api+json": {
             "schema": {
-              "$ref": "#/components/schemas/errors"
+              "properties": {
+                "errors": {
+                  "$ref": "#/components/schemas/errors"
+                },
+                "jsonapi": {
+                  "type": "object"
+                }
+              },
+              "required": [
+                "errors"
+              ],
+              "type": "object"
             }
           }
         },
@@ -1049,15 +1060,13 @@
                       "uniqueItems": true
                     },
                     "jsonapi": {
-                      "properties": {
-                        "version": {
-                          "type": "string"
-                        }
-                      },
                       "type": "object"
                     },
                     "links": {
-                      "additionalProperties": true,
+                      "additionalProperties": {
+                        "nullable": true,
+                        "type": "string"
+                      },
                       "type": "object"
                     },
                     "meta": {
@@ -1292,15 +1301,13 @@
                       "uniqueItems": true
                     },
                     "jsonapi": {
-                      "properties": {
-                        "version": {
-                          "type": "string"
-                        }
-                      },
                       "type": "object"
                     },
                     "links": {
-                      "additionalProperties": true,
+                      "additionalProperties": {
+                        "nullable": true,
+                        "type": "string"
+                      },
                       "type": "object"
                     },
                     "meta": {
@@ -1338,18 +1345,6 @@
               "type": "string"
             },
             "style": "simple"
-          },
-          {
-            "description": "Sort order to apply to the results",
-            "explode": false,
-            "in": "query",
-            "name": "sort",
-            "required": false,
-            "schema": {
-              "pattern": "^(id|-id|\\+\\+id|--id|domain|-domain|\\+\\+domain|--domain|verified|-verified|\\+\\+verified|--verified|verification_token|-verification_token|\\+\\+verification_token|--verification_token|verified_at|-verified_at|\\+\\+verified_at|--verified_at|verification_record|-verification_record|\\+\\+verification_record|--verification_record)(,(id|-id|\\+\\+id|--id|domain|-domain|\\+\\+domain|--domain|verified|-verified|\\+\\+verified|--verified|verification_token|-verification_token|\\+\\+verification_token|--verification_token|verified_at|-verified_at|\\+\\+verified_at|--verified_at|verification_record|-verification_record|\\+\\+verification_record|--verification_record))*$",
-              "type": "string"
-            },
-            "style": "form"
           },
           {
             "description": "Relationship paths to include in the response",
@@ -1408,15 +1403,13 @@
                       "uniqueItems": true
                     },
                     "jsonapi": {
-                      "properties": {
-                        "version": {
-                          "type": "string"
-                        }
-                      },
                       "type": "object"
                     },
                     "links": {
-                      "additionalProperties": true,
+                      "additionalProperties": {
+                        "nullable": true,
+                        "type": "string"
+                      },
                       "type": "object"
                     },
                     "meta": {
@@ -1675,18 +1668,6 @@
             "style": "simple"
           },
           {
-            "description": "Sort order to apply to the results",
-            "explode": false,
-            "in": "query",
-            "name": "sort",
-            "required": false,
-            "schema": {
-              "pattern": "^(key|-key|\\+\\+key|--key|scope|-scope|\\+\\+scope|--scope|is_secret|-is_secret|\\+\\+is_secret|--is_secret|last_rotated_at|-last_rotated_at|\\+\\+last_rotated_at|--last_rotated_at|inserted_at|-inserted_at|\\+\\+inserted_at|--inserted_at|updated_at|-updated_at|\\+\\+updated_at|--updated_at)(,(key|-key|\\+\\+key|--key|scope|-scope|\\+\\+scope|--scope|is_secret|-is_secret|\\+\\+is_secret|--is_secret|last_rotated_at|-last_rotated_at|\\+\\+last_rotated_at|--last_rotated_at|inserted_at|-inserted_at|\\+\\+inserted_at|--inserted_at|updated_at|-updated_at|\\+\\+updated_at|--updated_at))*$",
-              "type": "string"
-            },
-            "style": "form"
-          },
-          {
             "description": "Relationship paths to include in the response",
             "explode": false,
             "in": "query",
@@ -1743,15 +1724,13 @@
                       "uniqueItems": true
                     },
                     "jsonapi": {
-                      "properties": {
-                        "version": {
-                          "type": "string"
-                        }
-                      },
                       "type": "object"
                     },
                     "links": {
-                      "additionalProperties": true,
+                      "additionalProperties": {
+                        "nullable": true,
+                        "type": "string"
+                      },
                       "type": "object"
                     },
                     "meta": {
@@ -2012,18 +1991,6 @@
             "style": "simple"
           },
           {
-            "description": "Sort order to apply to the results",
-            "explode": false,
-            "in": "query",
-            "name": "sort",
-            "required": false,
-            "schema": {
-              "pattern": "^(id|-id|\\+\\+id|--id|protocol|-protocol|\\+\\+protocol|--protocol|container_port|-container_port|\\+\\+container_port|--container_port|public_port|-public_port|\\+\\+public_port|--public_port|tls|-tls|\\+\\+tls|--tls|proxy_protocol|-proxy_protocol|\\+\\+proxy_protocol|--proxy_protocol)(,(id|-id|\\+\\+id|--id|protocol|-protocol|\\+\\+protocol|--protocol|container_port|-container_port|\\+\\+container_port|--container_port|public_port|-public_port|\\+\\+public_port|--public_port|tls|-tls|\\+\\+tls|--tls|proxy_protocol|-proxy_protocol|\\+\\+proxy_protocol|--proxy_protocol))*$",
-              "type": "string"
-            },
-            "style": "form"
-          },
-          {
             "description": "Relationship paths to include in the response",
             "explode": false,
             "in": "query",
@@ -2080,15 +2047,13 @@
                       "uniqueItems": true
                     },
                     "jsonapi": {
-                      "properties": {
-                        "version": {
-                          "type": "string"
-                        }
-                      },
                       "type": "object"
                     },
                     "links": {
-                      "additionalProperties": true,
+                      "additionalProperties": {
+                        "nullable": true,
+                        "type": "string"
+                      },
                       "type": "object"
                     },
                     "meta": {
@@ -2356,15 +2321,13 @@
                       "uniqueItems": true
                     },
                     "jsonapi": {
-                      "properties": {
-                        "version": {
-                          "type": "string"
-                        }
-                      },
                       "type": "object"
                     },
                     "links": {
-                      "additionalProperties": true,
+                      "additionalProperties": {
+                        "nullable": true,
+                        "type": "string"
+                      },
                       "type": "object"
                     },
                     "meta": {
@@ -2539,15 +2502,13 @@
                       "uniqueItems": true
                     },
                     "jsonapi": {
-                      "properties": {
-                        "version": {
-                          "type": "string"
-                        }
-                      },
                       "type": "object"
                     },
                     "links": {
-                      "additionalProperties": true,
+                      "additionalProperties": {
+                        "nullable": true,
+                        "type": "string"
+                      },
                       "type": "object"
                     },
                     "meta": {
@@ -2744,6 +2705,164 @@
         },
         "tags": [
           "build"
+        ]
+      }
+    },
+    "/api/v1/apps/{id}/health": {
+      "get": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "Needs the read scope. How the app's container is doing right now, read from its server when you ask: whether it runs, how many times it restarted since the last deploy, whether it ran out of memory, and memory, CPU and processes against the app's limits. Look here first when an app misbehaves, before the logs. A stopped app is state stopped and an app that was never deployed not_deployed, without the other fields. missing means the container for the running deploy is gone: deploy again. Memory, CPU and processes are only there while the container runs. 502 build_server_unreachable when the server cannot be asked right now.",
+        "operationId": "get_app_health",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "attributes": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "cpu_limit": {
+                              "description": "The app's CPU limit, in CPUs",
+                              "type": "number"
+                            },
+                            "cpu_percent": {
+                              "description": "CPU in use, in percent of one CPU",
+                              "nullable": true,
+                              "type": "number"
+                            },
+                            "exit_code": {
+                              "description": "The main process's exit code the last time it stopped",
+                              "type": "integer"
+                            },
+                            "finished_at": {
+                              "description": "When it last stopped, or null",
+                              "format": "date-time",
+                              "nullable": true,
+                              "type": "string"
+                            },
+                            "health": {
+                              "description": "starting, healthy or unhealthy from the image's own HEALTHCHECK, or null without one",
+                              "nullable": true,
+                              "type": "string"
+                            },
+                            "memory_limit_mb": {
+                              "description": "The app's memory limit, in MiB",
+                              "type": "integer"
+                            },
+                            "memory_mb": {
+                              "description": "Memory in use, in MiB",
+                              "nullable": true,
+                              "type": "number"
+                            },
+                            "oom_killed": {
+                              "description": "Whether the main process was last stopped because the app ran out of memory",
+                              "type": "boolean"
+                            },
+                            "oom_kills": {
+                              "description": "Processes the kernel killed for lack of memory since the container last started, also workers that oom_killed does not see. null when it cannot be read",
+                              "nullable": true,
+                              "type": "integer"
+                            },
+                            "pids": {
+                              "description": "Processes and threads in the container",
+                              "nullable": true,
+                              "type": "integer"
+                            },
+                            "pids_limit": {
+                              "description": "The app's limit on processes and threads",
+                              "type": "integer"
+                            },
+                            "restarts_since_deploy": {
+                              "description": "Times the container restarted since it was deployed. A deploy starts from 0",
+                              "type": "integer"
+                            },
+                            "started_at": {
+                              "description": "When the container last started",
+                              "format": "date-time",
+                              "nullable": true,
+                              "type": "string"
+                            },
+                            "state": {
+                              "description": "running, restarting (it crashed and Docker starts it again), paused, exited, missing (no container for the running deploy), stopped (by you) or not_deployed",
+                              "enum": [
+                                "running",
+                                "restarting",
+                                "paused",
+                                "exited",
+                                "missing",
+                                "stopped",
+                                "not_deployed"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "state",
+                            "memory_limit_mb",
+                            "cpu_limit",
+                            "pids_limit"
+                          ],
+                          "type": "object"
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "type": {
+                          "enum": [
+                            "app_health"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "id",
+                        "attributes"
+                      ],
+                      "type": "object"
+                    },
+                    "jsonapi": {
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The container's state"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "app"
         ]
       }
     },
@@ -3140,12 +3259,12 @@
             "schema": {
               "additionalProperties": true,
               "example": {
-                "bucket": "name,bucket_name,region,endpoint,status,size_bytes,object_count,usage_measured_at,rotated_at,customer_access_key_id,customer_key_access,customer_key_created_at,inserted_at,updated_at"
+                "bucket": "name,bucket_name,region,endpoint,status,size_bytes,object_count,usage_measured_at,rotated_at,own_key_id,own_key_access,own_key_created_at,inserted_at,updated_at"
               },
               "properties": {
                 "bucket": {
                   "description": "Comma separated field names for bucket",
-                  "example": "name,bucket_name,region,endpoint,status,size_bytes,object_count,usage_measured_at,rotated_at,customer_access_key_id,customer_key_access,customer_key_created_at,inserted_at,updated_at",
+                  "example": "name,bucket_name,region,endpoint,status,size_bytes,object_count,usage_measured_at,rotated_at,own_key_id,own_key_access,own_key_created_at,inserted_at,updated_at",
                   "type": "string"
                 }
               },
@@ -3177,15 +3296,13 @@
                       "uniqueItems": true
                     },
                     "jsonapi": {
-                      "properties": {
-                        "version": {
-                          "type": "string"
-                        }
-                      },
                       "type": "object"
                     },
                     "links": {
-                      "additionalProperties": true,
+                      "additionalProperties": {
+                        "nullable": true,
+                        "type": "string"
+                      },
                       "type": "object"
                     },
                     "meta": {
@@ -3375,12 +3492,12 @@
             "schema": {
               "additionalProperties": true,
               "example": {
-                "bucket": "name,bucket_name,region,endpoint,status,size_bytes,object_count,usage_measured_at,rotated_at,customer_access_key_id,customer_key_access,customer_key_created_at,inserted_at,updated_at"
+                "bucket": "name,bucket_name,region,endpoint,status,size_bytes,object_count,usage_measured_at,rotated_at,own_key_id,own_key_access,own_key_created_at,inserted_at,updated_at"
               },
               "properties": {
                 "bucket": {
                   "description": "Comma separated field names for bucket",
-                  "example": "name,bucket_name,region,endpoint,status,size_bytes,object_count,usage_measured_at,rotated_at,customer_access_key_id,customer_key_access,customer_key_created_at,inserted_at,updated_at",
+                  "example": "name,bucket_name,region,endpoint,status,size_bytes,object_count,usage_measured_at,rotated_at,own_key_id,own_key_access,own_key_created_at,inserted_at,updated_at",
                   "type": "string"
                 }
               },
@@ -3407,15 +3524,13 @@
                       "uniqueItems": true
                     },
                     "jsonapi": {
-                      "properties": {
-                        "version": {
-                          "type": "string"
-                        }
-                      },
                       "type": "object"
                     },
                     "links": {
-                      "additionalProperties": true,
+                      "additionalProperties": {
+                        "nullable": true,
+                        "type": "string"
+                      },
                       "type": "object"
                     },
                     "meta": {
@@ -3905,15 +4020,13 @@
                       "uniqueItems": true
                     },
                     "jsonapi": {
-                      "properties": {
-                        "version": {
-                          "type": "string"
-                        }
-                      },
                       "type": "object"
                     },
                     "links": {
-                      "additionalProperties": true,
+                      "additionalProperties": {
+                        "nullable": true,
+                        "type": "string"
+                      },
                       "type": "object"
                     },
                     "meta": {
@@ -4165,12 +4278,12 @@
             "schema": {
               "additionalProperties": true,
               "example": {
-                "database": "name,username,status,pooled_host,pooled_port,sslmode,size_bytes,size_measured_at,storage_limit_mb,rotated_at,inserted_at,updated_at"
+                "database": "name,username,status,host,port,sslmode,size_bytes,size_measured_at,storage_limit_mb,rotated_at,inserted_at,updated_at"
               },
               "properties": {
                 "database": {
                   "description": "Comma separated field names for database",
-                  "example": "name,username,status,pooled_host,pooled_port,sslmode,size_bytes,size_measured_at,storage_limit_mb,rotated_at,inserted_at,updated_at",
+                  "example": "name,username,status,host,port,sslmode,size_bytes,size_measured_at,storage_limit_mb,rotated_at,inserted_at,updated_at",
                   "type": "string"
                 }
               },
@@ -4202,15 +4315,13 @@
                       "uniqueItems": true
                     },
                     "jsonapi": {
-                      "properties": {
-                        "version": {
-                          "type": "string"
-                        }
-                      },
                       "type": "object"
                     },
                     "links": {
-                      "additionalProperties": true,
+                      "additionalProperties": {
+                        "nullable": true,
+                        "type": "string"
+                      },
                       "type": "object"
                     },
                     "meta": {
@@ -4382,12 +4493,12 @@
             "schema": {
               "additionalProperties": true,
               "example": {
-                "database": "name,username,status,pooled_host,pooled_port,sslmode,size_bytes,size_measured_at,storage_limit_mb,rotated_at,inserted_at,updated_at"
+                "database": "name,username,status,host,port,sslmode,size_bytes,size_measured_at,storage_limit_mb,rotated_at,inserted_at,updated_at"
               },
               "properties": {
                 "database": {
                   "description": "Comma separated field names for database",
-                  "example": "name,username,status,pooled_host,pooled_port,sslmode,size_bytes,size_measured_at,storage_limit_mb,rotated_at,inserted_at,updated_at",
+                  "example": "name,username,status,host,port,sslmode,size_bytes,size_measured_at,storage_limit_mb,rotated_at,inserted_at,updated_at",
                   "type": "string"
                 }
               },
@@ -4414,15 +4525,13 @@
                       "uniqueItems": true
                     },
                     "jsonapi": {
-                      "properties": {
-                        "version": {
-                          "type": "string"
-                        }
-                      },
                       "type": "object"
                     },
                     "links": {
-                      "additionalProperties": true,
+                      "additionalProperties": {
+                        "nullable": true,
+                        "type": "string"
+                      },
                       "type": "object"
                     },
                     "meta": {
@@ -5011,15 +5120,13 @@
                       "uniqueItems": true
                     },
                     "jsonapi": {
-                      "properties": {
-                        "version": {
-                          "type": "string"
-                        }
-                      },
                       "type": "object"
                     },
                     "links": {
-                      "additionalProperties": true,
+                      "additionalProperties": {
+                        "nullable": true,
+                        "type": "string"
+                      },
                       "type": "object"
                     },
                     "meta": {

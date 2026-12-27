@@ -43,4 +43,5 @@ Health check:
   - Then the container must keep running for 10 s without a restart, and
     answer again.
 
-lillamolnet status <app> shows the app's port, health check and limits.`
+lillamolnet status <app> shows the app's port, health check and limits, and
+how its container is doing.`

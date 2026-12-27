@@ -8,7 +8,8 @@ const agentsHelp = `For coding agents
 Workflow:
   lillamolnet whoami --json            who is logged in, and the key's scopes
   lillamolnet apps --json              the apps. <app> is the subdomain
-  lillamolnet status <app> --json      latest build and deploy, with commit
+  lillamolnet status <app> --json      the container right now, and the latest
+                                       build and deploy
   lillamolnet apps create --yes        an app from the GitHub repo here
   lillamolnet check --json             whether the repo here can be deployed
   lillamolnet deploy <app> --wait      build and deploy, and wait for the result
@@ -126,6 +127,10 @@ Domains and ports:
   prints the address clients connect to.
 
 Good to know:
+  - When an app misbehaves, run status <app> first, before logs. It says
+    whether the container runs, how many times it restarted since the
+    deploy, whether it ran out of memory, and memory, CPU and processes
+    against the app's limits.
   - deploy --wait exits 0 when the new version is live, 7 when the build
     failed and 8 when the deploy failed. build-logs shows why.
   - When the latest deploy broke a working app, roll back first with
