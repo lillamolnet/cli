@@ -47,12 +47,13 @@ func newGitHubConnectCommand(opts *options) *cobra.Command {
 		Example: "  lillamolnet github connect\n" +
 			"  lillamolnet github connect --repo ada/blog",
 		Annotations: map[string]string{scopeAnnotation: "read,apps:write"},
-		Short:       "Install the Lilla Molnet GitHub app, through the browser",
-		Long: "Install the Lilla Molnet GitHub app on a repository, so that an app can be made\n" +
-			"from it. lillamolnet opens a link in the browser, where you choose the GitHub\n" +
-			"account and the repositories, and waits until the repository shows up. You\n" +
-			"must be logged in to lillamolnet.se in that browser, with the same account as\n" +
-			"here. The installation is connected only then.\n\n" +
+		Short:       "Connect GitHub and give access to a repository, through the browser",
+		Long: "Connect GitHub and give Lilla Molnet access to a repository, so that an app can\n" +
+			"be made from it. lillamolnet opens a link in the browser, where you choose the\n" +
+			"GitHub account and the repositories, and waits until the repository shows up.\n" +
+			"GitHub calls this installing the Lilla Molnet app. You must be logged in to\n" +
+			"lillamolnet.se in that browser, with the same account as here. GitHub is\n" +
+			"connected only then.\n\n" +
 			"The repository is --repo, or the git remote origin of the one you are in. Outside\n" +
 			"a repository, it waits until a new repository shows up.\n\n" +
 			"It waits also without a terminal, like login, but then it does not open the\n" +
@@ -145,9 +146,9 @@ func installMessage(url, fullName string) string {
 		what, connect = fullName, "lillamolnet github connect --repo "+fullName
 	}
 	return fmt.Sprintf("none of your GitHub accounts on Lilla Molnet reaches %s. "+
-		"Install the Lilla Molnet GitHub app on it in a browser where you are logged in to Lilla Molnet: %s "+
+		"Connect GitHub and give it access to the repository in a browser where you are logged in to Lilla Molnet: %s "+
 		"The link works for an hour. Then run the command again. "+
-		"Or run %s in the background: it prints a link and exits when the app is installed", what, url, connect)
+		"Or run %s in the background: it prints a link and exits when the repository shows up", what, url, connect)
 }
 
 // installGitHubApp is apps create's way past a repository that no GitHub
@@ -165,7 +166,7 @@ func installGitHubApp(cmd *cobra.Command, opts *options, client *api.Client, ful
 	}
 
 	fmt.Fprintf(opts.stderr, "None of your GitHub accounts on Lilla Molnet reaches %s.\n", fullName)
-	if !yes && !askYes(opts, "Install the Lilla Molnet GitHub app on it now, in the browser?") {
+	if !yes && !askYes(opts, "Connect GitHub and give it access to the repository now, in the browser?") {
 		return api.Repository{}, notFoundError{installMessage(install.URL, fullName)}
 	}
 
@@ -205,7 +206,7 @@ func waitForInstall(ctx context.Context, opts *options, client *api.Client, inst
 	for time.Now().Before(deadline) {
 		sleep(ctx, githubPollPause)
 		if ctx.Err() != nil {
-			return nil, codeError{exitError, "stopped waiting. Run the command again once the GitHub app is installed"}
+			return nil, codeError{exitError, "stopped waiting. Run the command again once GitHub is connected"}
 		}
 
 		repos, err := client.Repositories(ctx)
@@ -222,7 +223,7 @@ func waitForInstall(ctx context.Context, opts *options, client *api.Client, inst
 		}
 	}
 	return nil, codeError{exitTimeout, fmt.Sprintf("gave up waiting after %s. "+
-		"Run the command again once the GitHub app is installed", timeout)}
+		"Run the command again once GitHub is connected", timeout)}
 }
 
 // newRepository reports whether after has a repository, or an integration,

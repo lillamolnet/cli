@@ -229,7 +229,7 @@ const intro = "this is the command line interface for lilla molnet\n\n" +
 	"  lillamolnet apps create\n" +
 	"  lillamolnet check --build\n" +
 	"  lillamolnet deploy my-blog --wait\n" +
-	"The Lilla Molnet GitHub app must be installed on the repository first, from\n" +
+	"Connect GitHub and give it access to the repository first, from\n" +
 	"https://lillamolnet.se/apps/new."
 
 // printIntro is lillamolnet without arguments: the banner in a terminal, how

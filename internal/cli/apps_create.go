@@ -34,12 +34,12 @@ func newAppsCreateCommand(opts *options) *cobra.Command {
 			"The name and the subdomain default to the repository's name. When the subdomain\n" +
 			"is taken, the command fails with a free one to give with --subdomain, rather\n" +
 			"than choosing one itself.\n\n" +
-			"The Lilla Molnet GitHub app must be installed on the repository. When it is\n" +
-			"not, lillamolnet asks to open a link in the browser, where you install it, and\n" +
-			"waits until the repository shows up. You must be logged in to lillamolnet.se in\n" +
+			"Lilla Molnet must be connected to GitHub with access to the repository. When\n" +
+			"it is not, lillamolnet asks to open a link in the browser, where you connect\n" +
+			"GitHub and choose the repository, and waits until the repository shows up. You must be logged in to lillamolnet.se in\n" +
 			"that browser, with the same account as here. With --yes it does not ask. Without\n" +
 			"a terminal, or with --json, it exits with 5 instead, and the error has the link\n" +
-			"and lillamolnet github connect, which waits for the installation in the\n" +
+			"and lillamolnet github connect, which waits for the connection in the\n" +
 			"background. When more than one of your GitHub accounts reaches the repository,\n" +
 			"choose one with --integration.\n\n" +
 			runFlagsHelp + " They can be changed later with lillamolnet apps set.\n\n" +
@@ -234,7 +234,7 @@ func createError(err error, subdomain string) error {
 		return codeError{exitConflict, msg}
 	case apiErr.Code == "repo_not_reachable":
 		return notFoundError{"none of your GitHub accounts on Lilla Molnet reaches the repository any more. " +
-			"Install the Lilla Molnet GitHub app on it with lillamolnet github connect, and try again"}
+			"Connect GitHub and give it access to the repository with lillamolnet github connect, and try again"}
 	case apiErr.Code == "app_limit_reached", apiErr.Status == http.StatusServiceUnavailable:
 		return codeError{exitError, apiErr.Detail}
 	}

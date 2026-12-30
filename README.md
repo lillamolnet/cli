@@ -44,7 +44,7 @@ it: `my-blog` for `https://my-blog.lillamolnet.se`. Its id or name works too.
 | `lillamolnet logout` | Revokes the saved key and removes it |
 | `lillamolnet whoami` | Shows the user and the API key in use, with its scopes and expiry |
 | `lillamolnet apps` | Lists your apps, newest first |
-| `lillamolnet apps create` | Creates an app from the GitHub repository you are in, or the one in `--repo owner/repo`. The platform chooses the servers. `--name` and `--subdomain` default to the repository's name, and `--auto-deploy` deploys every push to the default branch, or to `--auto-deploy=<branch>`. When the Lilla Molnet GitHub app does not reach the repository, it opens a link where you install it, and waits. The app is not deployed |
+| `lillamolnet apps create` | Creates an app from the GitHub repository you are in, or the one in `--repo owner/repo`. The platform chooses the servers. `--name` and `--subdomain` default to the repository's name, and `--auto-deploy` deploys every push to the default branch, or to `--auto-deploy=<branch>`. When Lilla Molnet cannot read the repository through GitHub, it opens a link where you connect GitHub and choose the repository, and waits. The app is not deployed |
 | `lillamolnet apps set <app>` | Changes an app's port (`--port`), health check (`--health-check`, `--health-check-path`, `--health-check-port`), name, description or auto deploy (`--auto-deploy[=branch]`, with an equals sign, and `--no-auto-deploy`). Only the flags you give change. Takes effect at the next deploy. It does not ask first, and takes `--yes` without effect. `apps create` takes the same flags for the port and the health check |
 | `lillamolnet apps delete <app>` | Deletes an app. Its containers, environment variables, domains and TCP ports are removed, and the subdomain is free. This cannot be undone. Databases and buckets are kept |
 | `lillamolnet status <app>` | Shows an app with its port and health check, how its container is doing right now (running, restarts since the deploy, out of memory, and memory, CPU and processes against its limits), its latest build and latest deploy, and whether the latest commit on its branch runs. `<app>` is the subdomain, id or name |
@@ -589,15 +589,15 @@ Repository:
   on this computer. check exits with 11 when a check is an error.
 
 New app:
-  An app is made from a GitHub repository that the Lilla Molnet GitHub app
-  reaches. When it does not, apps create exits with 5. Then run, in the
+  An app is made from a GitHub repository that Lilla Molnet can read through
+  GitHub. When it cannot, apps create exits with 5. Then run, in the
   background as for login:
     lillamolnet github connect --repo owner/repo
-  It prints a link on stderr and exits with 0 once the app is installed, or 9
-  after ten minutes. Show the user the link: they install the app in a
+  It prints a link on stderr and exits with 0 once the repository shows up,
+  or 9 after ten minutes. Show the user the link: they connect GitHub in a
   browser where they are logged in to Lilla Molnet with the same account.
   Go on when the command exits, without asking the user. Never try to
-  install the app yourself. Then, in the repository:
+  connect GitHub yourself. Then, in the repository:
     lillamolnet apps create --health-check-path /health --yes
                                        the platform chooses the servers
     lillamolnet check --build          does it build, start and pass the check

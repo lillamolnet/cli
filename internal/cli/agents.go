@@ -58,15 +58,15 @@ Repository:
   on this computer. check exits with 11 when a check is an error.
 
 New app:
-  An app is made from a GitHub repository that the Lilla Molnet GitHub app
-  reaches. When it does not, apps create exits with 5. Then run, in the
+  An app is made from a GitHub repository that Lilla Molnet can read through
+  GitHub. When it cannot, apps create exits with 5. Then run, in the
   background as for login:
     lillamolnet github connect --repo owner/repo
-  It prints a link on stderr and exits with 0 once the app is installed, or 9
-  after ten minutes. Show the user the link: they install the app in a
+  It prints a link on stderr and exits with 0 once the repository shows up,
+  or 9 after ten minutes. Show the user the link: they connect GitHub in a
   browser where they are logged in to Lilla Molnet with the same account.
   Go on when the command exits, without asking the user. Never try to
-  install the app yourself. Then, in the repository:
+  connect GitHub yourself. Then, in the repository:
     lillamolnet apps create --health-check-path /health --yes
                                        the platform chooses the servers
     lillamolnet check --build          does it build, start and pass the check

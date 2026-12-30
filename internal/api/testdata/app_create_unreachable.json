@@ -2,7 +2,7 @@
   "errors": [
     {
       "code": "repo_not_reachable",
-      "detail": "None of your GitHub integrations reaches the repository. Install the GitHub app on it from the dashboard, then try again",
+      "detail": "None of your GitHub connections reaches the repository. Connect GitHub from the dashboard and give it access to the repository, then try again",
       "meta": {
         "install_url": "https://lillamolnet.se/apps/new"
       },
