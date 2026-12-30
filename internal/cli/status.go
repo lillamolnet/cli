@@ -20,6 +20,19 @@ type statusJSON struct {
 	LatestBuild  *buildJSON     `json:"latest_build"`
 	LatestDeploy *deployJSON    `json:"latest_deploy"`
 	Container    *containerJSON `json:"container"`
+	Branch       *branchJSON    `json:"branch"`
+}
+
+// branchJSON is whether the latest commit on the app's branch runs
+// (control_plane 111), or null in status --json when the platform could not
+// say.
+type branchJSON struct {
+	State          string  `json:"state"`
+	Branch         string  `json:"branch"`
+	LatestCommit   *string `json:"latest_commit"`
+	DeployedCommit *string `json:"deployed_commit"`
+	BuildingCommit *string `json:"building_commit"`
+	AutoDeploy     bool    `json:"auto_deploy"`
 }
 
 // containerJSON is how the app's container is doing right now
@@ -82,7 +95,10 @@ func newStatusCommand(opts *options) *cobra.Command {
 			"against the app's limits. Look here first when an app misbehaves, before the\n" +
 			"logs.\n\n" +
 			"The latest deploy can belong to an older build than the latest, for example\n" +
-			"when the latest build failed.",
+			"when the latest build failed.\n\n" +
+			"The branch line says whether the latest commit on the branch runs. Auto deploy\n" +
+			"only deploys new pushes, so a commit that was on the branch before auto deploy\n" +
+			"was turned on, or that came while it was off, waits for lillamolnet deploy.",
 		Example: "  lillamolnet status my-blog\n  lillamolnet status my-blog --json",
 		Args:    exactlyOne("app"),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -108,15 +124,23 @@ func newStatusCommand(opts *options) *cobra.Command {
 				health = &h
 			}
 
+			// The branch is read from GitHub, and like the container it is
+			// left out when that fails.
+			var branch *api.Branch
+			if b, err := client.AppBranch(cmd.Context(), app.ID); err == nil && b.State != api.BranchUnknown {
+				branch = &b
+			}
+
 			if opts.json {
 				return json.NewEncoder(opts.stdout).Encode(statusJSON{
 					App:          toAppJSON(status.App),
 					LatestBuild:  toBuildJSON(status.LatestBuild),
 					LatestDeploy: toDeployJSON(status.LatestDeploy),
 					Container:    toContainerJSON(health),
+					Branch:       toBranchJSON(branch),
 				})
 			}
-			return printStatus(opts.stdout, status, health)
+			return printStatus(opts.stdout, status, health, branch)
 		},
 	}
 }
@@ -156,7 +180,7 @@ func resolveApp(ctx context.Context, client *api.Client, ref string) (api.App, e
 	}
 }
 
-func printStatus(out io.Writer, status api.AppStatus, health *api.Health) error {
+func printStatus(out io.Writer, status api.AppStatus, health *api.Health, branch *api.Branch) error {
 	app := status.App
 	w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
 
@@ -203,7 +227,60 @@ func printStatus(out io.Writer, status api.AppStatus, health *api.Health) error 
 		fmt.Fprintf(w, "Latest deploy:\tnone\n")
 	}
 
+	printBranch(w, app.Subdomain, branch)
 	return w.Flush()
+}
+
+// printBranch says whether the latest commit on the branch runs, and what to do
+// when it does not (control_plane 111). Nothing is said when it is unknown.
+func printBranch(w io.Writer, subdomain string, b *api.Branch) {
+	if b == nil {
+		return
+	}
+
+	switch b.State {
+	case api.BranchUpToDate:
+		fmt.Fprintf(w, "Branch:\t%s, the latest commit runs\n", b.Branch)
+	case api.BranchBuilding:
+		fmt.Fprintf(w, "Branch:\t%s, the latest commit is being built\n", b.Branch)
+	case api.BranchBehind:
+		fmt.Fprintf(w, "Branch:\t%s, the latest commit %s isn't deployed\n", b.Branch, shortCommit(b.LatestCommit))
+		if b.AutoDeploy {
+			fmt.Fprintf(w, "\tAuto deploy only deploys new pushes.\n")
+		}
+		fmt.Fprintf(w, "\tDeploy it with: lillamolnet deploy %s\n", subdomain)
+	case api.BranchNotDeployed:
+		fmt.Fprintf(w, "Branch:\t%s at %s, never deployed\n", b.Branch, shortCommit(b.LatestCommit))
+		if b.AutoDeploy {
+			fmt.Fprintf(w, "\tPush to %s to deploy, or run: lillamolnet deploy %s\n", b.Branch, subdomain)
+		} else {
+			fmt.Fprintf(w, "\tDeploy with: lillamolnet deploy %s\n", subdomain)
+		}
+	case api.BranchNoBranch:
+		fmt.Fprintf(w, "Branch:\t%s does not exist in the repository yet\n", b.Branch)
+		fmt.Fprintf(w, "\tPush a commit with a Dockerfile in the root of the repository, then deploy.\n")
+	}
+}
+
+func toBranchJSON(b *api.Branch) *branchJSON {
+	if b == nil {
+		return nil
+	}
+	return &branchJSON{
+		State:          b.State,
+		Branch:         b.Branch,
+		LatestCommit:   nonEmpty(b.LatestCommit),
+		DeployedCommit: nonEmpty(b.DeployedCommit),
+		BuildingCommit: nonEmpty(b.BuildingCommit),
+		AutoDeploy:     b.AutoDeploy,
+	}
+}
+
+func nonEmpty(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }
 
 // memoryWarning is the share of the memory limit from which status warns.

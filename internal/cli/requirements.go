@@ -14,8 +14,10 @@ Source:
     platform builds from GitHub, never from your computer, so push before
     you deploy.
   - lillamolnet deploy and the Deploy button build the repository's default
-    branch. With auto deploy, a push to the app's auto deploy branch builds
-    that branch. lillamolnet apps --json shows both.
+    branch. With auto deploy, each new push to the app's auto deploy branch
+    builds that branch, but commits already on it are not deployed.
+    lillamolnet apps --json shows both, and lillamolnet status says when the
+    branch is ahead of what runs.
 
 Build:
   - A Dockerfile in the root of the repository. The root is the build

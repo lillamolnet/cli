@@ -1,0 +1,15 @@
+{
+  "data": {
+    "type": "app_branch",
+    "id": "fdf37127-5906-4c4c-9005-4da8cf355adb",
+    "attributes": {
+      "state": "no_branch",
+      "branch": "main",
+      "latest_commit": null,
+      "deployed_commit": null,
+      "building_commit": null,
+      "auto_deploy": false
+    }
+  },
+  "jsonapi": {"version": "1.0"}
+}

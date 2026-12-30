@@ -78,8 +78,10 @@ func newAppsSetCommand(opts *options) *cobra.Command {
 			"takes effect at the next deploy. lillamolnet status <app> shows them.\n\n" +
 			runFlagsHelp + "\n\n" +
 			"--auto-deploy deploys every push to the branch, or to the default branch without\n" +
-			"one. Give the branch with an equals sign: --auto-deploy=main. --no-auto-deploy\n" +
-			"turns it off. The subdomain and the repository are changed in the dashboard.\n\n" +
+			"one. Give the branch with an equals sign: --auto-deploy=main. Only new pushes\n" +
+			"are deployed, not the commits already on the branch: deploy those with\n" +
+			"lillamolnet deploy, and lillamolnet status says when the branch is ahead.\n" +
+			"--no-auto-deploy turns it off. The subdomain and the repository are changed in the dashboard.\n\n" +
 			"apps set does not ask first, so --yes is accepted but changes nothing.",
 		Args: func(cmd *cobra.Command, args []string) error {
 			if err := autoDeploySpaceError(cmd, autoDeploy, args, 1); err != nil {
@@ -141,7 +143,7 @@ func newAppsSetCommand(opts *options) *cobra.Command {
 	run.register(cmd.Flags())
 	cmd.Flags().StringVar(&name, "name", "", "the app's name")
 	cmd.Flags().StringVar(&description, "description", "", "a description of the app")
-	cmd.Flags().StringVar(&autoDeploy, "auto-deploy", "", "deploy every push to the branch. Without a branch, the default branch")
+	cmd.Flags().StringVar(&autoDeploy, "auto-deploy", "", "deploy every new push to the branch, not the commits already on it. Without a branch, the default branch")
 	cmd.Flags().Lookup("auto-deploy").NoOptDefVal = autoDeployDefault
 	cmd.Flags().BoolVar(&noAutoDeploy, "no-auto-deploy", false, "stop deploying every push")
 	addYes(cmd, &yes)

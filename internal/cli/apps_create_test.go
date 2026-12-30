@@ -88,7 +88,9 @@ func TestAppsCreateWithRepo(t *testing.T) {
 		t.Errorf("auto deploy was turned on: %v", attrs)
 	}
 	for _, want := range []string{"Created bakery from example/Bakery", "lillamolnet check --build", "lillamolnet deploy bakery --wait",
-		"lillamolnet env set bakery", "lillamolnet databases create", "lillamolnet buckets connect <name> bakery"} {
+		"lillamolnet env set bakery", "lillamolnet databases create", "lillamolnet buckets connect <name> bakery",
+		// What a push does without auto deploy (control_plane 111).
+		"Pushes are not deployed", "lillamolnet apps set bakery --auto-deploy"} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("stdout %q does not say %q", stdout, want)
 		}

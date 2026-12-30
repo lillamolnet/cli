@@ -47,7 +47,7 @@ it: `my-blog` for `https://my-blog.lillamolnet.se`. Its id or name works too.
 | `lillamolnet apps create` | Creates an app from the GitHub repository you are in, or the one in `--repo owner/repo`. The platform chooses the servers. `--name` and `--subdomain` default to the repository's name, and `--auto-deploy` deploys every push to the default branch, or to `--auto-deploy=<branch>`. When the Lilla Molnet GitHub app does not reach the repository, it opens a link where you install it, and waits. The app is not deployed |
 | `lillamolnet apps set <app>` | Changes an app's port (`--port`), health check (`--health-check`, `--health-check-path`, `--health-check-port`), name, description or auto deploy (`--auto-deploy[=branch]`, with an equals sign, and `--no-auto-deploy`). Only the flags you give change. Takes effect at the next deploy. It does not ask first, and takes `--yes` without effect. `apps create` takes the same flags for the port and the health check |
 | `lillamolnet apps delete <app>` | Deletes an app. Its containers, environment variables, domains and TCP ports are removed, and the subdomain is free. This cannot be undone. Databases and buckets are kept |
-| `lillamolnet status <app>` | Shows an app with its port and health check, how its container is doing right now (running, restarts since the deploy, out of memory, and memory, CPU and processes against its limits), and its latest build and latest deploy. `<app>` is the subdomain, id or name |
+| `lillamolnet status <app>` | Shows an app with its port and health check, how its container is doing right now (running, restarts since the deploy, out of memory, and memory, CPU and processes against its limits), its latest build and latest deploy, and whether the latest commit on its branch runs. `<app>` is the subdomain, id or name |
 | `lillamolnet check [<app>]` | Checks that the repository in the current directory can be deployed, without deploying it. Without `<app>`, the app is found from the git remote. `--build` also builds and runs the image with Docker, and `--env-file` gives it env variables |
 | `lillamolnet builds <app>` | Lists an app's builds, newest first. `--limit` sets how many, at most 100 |
 | `lillamolnet builds retry <build>` | Sends a build again that never reached the build server, like the Try again button. Only such a build can be: its error starts with `not_sent`. `--wait` as for `deploy` |
@@ -239,7 +239,7 @@ reached already, so that no link was made. The link is on stderr.
 ```
 
 `status --json` has the app, in the same format as `apps --json`, its latest
-build, its latest deploy and its container. The latest deploy can belong to an
+build, its latest deploy, its container and its branch. The latest deploy can belong to an
 older build than the latest, for example when the latest build failed. Both
 are `null` for an app that has never been built.
 
@@ -255,6 +255,15 @@ the server no longer remembers. `health` is the image's own `HEALTHCHECK`, or
 `null`. `memory_mb` (MiB),
 `cpu_percent` (of one CPU) and `pids` are only there while the container runs,
 and the limits always.
+
+`branch` is whether the latest commit on the branch runs, read from GitHub when
+you ask, and `null` when the platform could not read it. The branch is the auto
+deploy branch when auto deploy is on, and otherwise the default branch. `state`
+is `up_to_date`, `building`, `behind` (the branch has a commit that does not
+run: deploy it), `not_deployed` or `no_branch` (the repository has no such
+branch yet). `latest_commit`, `deployed_commit` and `building_commit` are full
+commits, or `null`. Auto deploy only deploys new pushes, so `behind` with
+`auto_deploy` true means a commit that was there before it was turned on.
 
 ```json
 {
@@ -487,8 +496,10 @@ Source:
     platform builds from GitHub, never from your computer, so push before
     you deploy.
   - lillamolnet deploy and the Deploy button build the repository's default
-    branch. With auto deploy, a push to the app's auto deploy branch builds
-    that branch. lillamolnet apps --json shows both.
+    branch. With auto deploy, each new push to the app's auto deploy branch
+    builds that branch, but commits already on it are not deployed.
+    lillamolnet apps --json shows both, and lillamolnet status says when the
+    branch is ahead of what runs.
 
 Build:
   - A Dockerfile in the root of the repository. The root is the build
@@ -667,6 +678,8 @@ Good to know:
   - Env changes take effect at the next deploy.
   - deploy --branch builds another branch. With auto deploy on, the next push
     to the auto deploy branch replaces it.
+  - Auto deploy only deploys new pushes. A commit that was on the branch before
+    it was turned on is not deployed: status says so, and deploy deploys it.
   - Deploy, rollback, stop, apps delete, env changes and ports affect a live
     app, and apps create takes a subdomain. Ask the user first unless they
     asked for it.

@@ -197,7 +197,7 @@ func TestStatusBuildNotSent(t *testing.T) {
 	for _, tc := range cases {
 		var out bytes.Buffer
 		status := api.AppStatus{App: api.App{Name: "Bakery", Subdomain: "bakery"}, LatestBuild: &tc.build}
-		if err := printStatus(&out, status, nil); err != nil {
+		if err := printStatus(&out, status, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 		for _, want := range tc.want {
@@ -209,7 +209,7 @@ func TestStatusBuildNotSent(t *testing.T) {
 
 	var out bytes.Buffer
 	failed := api.Build{Status: "failed", ErrorReason: "docker_build_failed"}
-	_ = printStatus(&out, api.AppStatus{App: api.App{Subdomain: "bakery"}, LatestBuild: &failed}, nil)
+	_ = printStatus(&out, api.AppStatus{App: api.App{Subdomain: "bakery"}, LatestBuild: &failed}, nil, nil)
 	if strings.Contains(out.String(), "build server") || strings.Contains(out.String(), "Deploy again") {
 		t.Errorf("a build that failed on the build server is not a push that was never sent:\n%s", out.String())
 	}
@@ -295,5 +295,81 @@ func TestDescribeLastExit(t *testing.T) {
 		if got := describeLastExit(&tc.h); got != tc.want {
 			t.Errorf("%+v: %q, want %q", tc.h, got, tc.want)
 		}
+	}
+}
+
+// statusServerWithBranch answers the branch with the fixture
+// (control_plane 111).
+func statusServerWithBranch(t *testing.T, branch string) string {
+	t.Helper()
+	return apiServer(t, map[string]string{
+		"/api/v1/apps": "apps_for_status.json",
+		"/api/v1/apps/fdf37127-5906-4c4c-9005-4da8cf355adb":        "app_status.json",
+		"/api/v1/apps/fdf37127-5906-4c4c-9005-4da8cf355adb/health": "app_health.json",
+		"/api/v1/apps/fdf37127-5906-4c4c-9005-4da8cf355adb/branch": branch,
+	}, 404, `{"errors":[{"status":"404","code":"not_found","detail":"not found"}]}`)
+}
+
+func TestStatusBranch(t *testing.T) {
+	for fixture, wants := range map[string][]string{
+		// The tester's case 2026-12-30: auto deploy was turned on, and the
+		// commit already on the branch was never deployed.
+		"app_branch_behind.json": {
+			"Branch:         main, the latest commit abc1234 isn't deployed\n",
+			"Auto deploy only deploys new pushes.\n",
+			"Deploy it with: lillamolnet deploy bakery\n",
+		},
+		"app_branch_not_deployed.json": {
+			"Branch:         main at abc1234, never deployed\n",
+			"Deploy with: lillamolnet deploy bakery\n",
+		},
+		"app_branch_no_branch.json": {
+			"Branch:         main does not exist in the repository yet\n",
+			"Dockerfile in the root of the repository",
+		},
+	} {
+		code, stdout, stderr := runWithAPI(t, statusServerWithBranch(t, fixture), "status", "bakery")
+		if code != exitOK {
+			t.Fatalf("%s: exit code = %d, stderr %q", fixture, code, stderr)
+		}
+		for _, want := range wants {
+			if !strings.Contains(stdout, want) {
+				t.Errorf("%s: stdout has no %q:\n%s", fixture, want, stdout)
+			}
+		}
+	}
+}
+
+func TestStatusWithoutBranch(t *testing.T) {
+	code, stdout, _ := runWithAPI(t, statusServer(t), "status", "bakery")
+	if code != exitOK {
+		t.Fatalf("exit code = %d", code)
+	}
+	if strings.Contains(stdout, "Branch:") {
+		t.Errorf("a branch the platform could not read is left out:\n%s", stdout)
+	}
+}
+
+func TestStatusBranchJSON(t *testing.T) {
+	code, stdout, _ := runWithAPI(t, statusServerWithBranch(t, "app_branch_behind.json"), "status", "bakery", "--json")
+	if code != exitOK {
+		t.Fatalf("exit code = %d", code)
+	}
+
+	var got struct {
+		Branch map[string]any `json:"branch"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatalf("not JSON: %v\n%s", err, stdout)
+	}
+	if got.Branch["state"] != "behind" || got.Branch["branch"] != "main" ||
+		got.Branch["latest_commit"] != "abc1234567890abcdef1234567890abcdef1234" ||
+		got.Branch["building_commit"] != nil || got.Branch["auto_deploy"] != true {
+		t.Errorf("branch = %v", got.Branch)
+	}
+
+	code, stdout, _ = runWithAPI(t, statusServer(t), "status", "bakery", "--json")
+	if code != exitOK || !strings.Contains(stdout, `"branch":null`) {
+		t.Errorf("without a branch, branch is null: %s", stdout)
 	}
 }

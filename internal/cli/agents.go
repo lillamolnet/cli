@@ -147,6 +147,8 @@ Good to know:
   - Env changes take effect at the next deploy.
   - deploy --branch builds another branch. With auto deploy on, the next push
     to the auto deploy branch replaces it.
+  - Auto deploy only deploys new pushes. A commit that was on the branch before
+    it was turned on is not deployed: status says so, and deploy deploys it.
   - Deploy, rollback, stop, apps delete, env changes and ports affect a live
     app, and apps create takes a subdomain. Ask the user first unless they
     asked for it.

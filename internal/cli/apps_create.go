@@ -144,6 +144,16 @@ func newAppsCreateCommand(opts *options) *cobra.Command {
 				"  lillamolnet check --build\n"+
 				"  lillamolnet deploy %s --wait\n",
 				app.Subdomain, repo.FullName, app.URL, app.Subdomain, app.Subdomain, app.Subdomain, app.Subdomain)
+			if err != nil {
+				return err
+			}
+			// What a push does from now on (control_plane 111).
+			if app.AutoDeployEnabled {
+				_, err = fmt.Fprintf(opts.stdout, "After that, every new push to %s is deployed.\n", app.AutoDeployBranch)
+			} else {
+				_, err = fmt.Fprintf(opts.stdout, "Pushes are not deployed: deploy with lillamolnet deploy, "+
+					"or turn on auto deploy with lillamolnet apps set %s --auto-deploy\n", app.Subdomain)
+			}
 			return err
 		},
 	}
@@ -152,7 +162,7 @@ func newAppsCreateCommand(opts *options) *cobra.Command {
 	cmd.Flags().StringVar(&name, "name", "", "the app's name. Defaults to the repository's name")
 	cmd.Flags().StringVar(&subdomain, "subdomain", "", "the app's subdomain. Defaults to the repository's name")
 	cmd.Flags().StringVar(&description, "description", "", "a description of the app")
-	cmd.Flags().StringVar(&autoDeploy, "auto-deploy", "", "deploy every push to the branch. Without a branch, the default branch")
+	cmd.Flags().StringVar(&autoDeploy, "auto-deploy", "", "deploy every new push to the branch, not the commits already on it. Without a branch, the default branch")
 	cmd.Flags().Lookup("auto-deploy").NoOptDefVal = autoDeployDefault
 	cmd.Flags().StringVar(&integration, "integration", "", "the GitHub integration's id, when more than one reaches the repository")
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "do not ask before creating")
