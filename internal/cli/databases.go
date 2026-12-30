@@ -85,7 +85,12 @@ func newDatabasesCommand(opts *options) *cobra.Command {
 		Long: "List your Postgres databases, newest first. The platform chooses the server, and\n" +
 			"apps reach it over a private network, with TLS.\n\n" +
 			"The size is measured every night. A database that reaches its limit can no\n" +
-			"longer grow.",
+			"longer grow.\n\n" +
+			"The password is printed once, by create and rotate-password, and never again.\n" +
+			"After that it is only in the variables of the apps the database is connected\n" +
+			"to, such as DATABASE_URL: the app reads it when it runs, but lillamolnet env\n" +
+			"never shows the value. databases connect gives one more app the password, and\n" +
+			"rotate-password gives the database a new one.",
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			client, err := opts.client()
