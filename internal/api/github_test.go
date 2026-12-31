@@ -28,3 +28,34 @@ func TestGitHubInstallURL(t *testing.T) {
 		t.Errorf("install = %+v", install)
 	}
 }
+
+// control_plane 106 steg 3.
+func TestGitHubConnectionFixturesFollowSpec(t *testing.T) {
+	assertFollowsSpec(t, "/api/v1/github/connections", readFixture(t, "github_connections.json"))
+	assertFollowsSpecFor(t, http.MethodDelete, "/api/v1/github/connections/{id}", 200, readFixture(t, "github_disconnected.json"))
+}
+
+func TestGitHubConnections(t *testing.T) {
+	client, req := server(t, 200, string(readFixture(t, "github_connections.json")))
+
+	connections, err := client.GitHubConnections(context.Background())
+	if err != nil || req.Method != http.MethodGet || req.URL.Path != "/api/v1/github/connections" {
+		t.Fatalf("request %s %s, err %v", req.Method, req.URL.Path, err)
+	}
+	if len(connections) != 2 || connections[0].Username != "ada" || connections[0].Apps[0].Subdomain != "bakery" ||
+		connections[1].State != "suspended" {
+		t.Errorf("connections = %+v", connections)
+	}
+}
+
+func TestDisconnectGitHub(t *testing.T) {
+	client, req := server(t, 200, string(readFixture(t, "github_disconnected.json")))
+
+	result, err := client.DisconnectGitHub(context.Background(), "c1")
+	if err != nil || req.Method != http.MethodDelete || req.URL.Path != "/api/v1/github/connections/c1" {
+		t.Fatalf("request %s %s, err %v", req.Method, req.URL.Path, err)
+	}
+	if result.UninstalledOnGitHub || len(result.Apps) != 1 || result.Apps[0].Subdomain != "bakery" {
+		t.Errorf("result = %+v", result)
+	}
+}

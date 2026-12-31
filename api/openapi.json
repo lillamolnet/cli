@@ -5143,6 +5143,217 @@
         ]
       }
     },
+    "/api/v1/github/connections": {
+      "get": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "Needs the read scope. Your GitHub connections, newest first, and the apps that build from each. A connection is suspended when the installation is suspended on GitHub, and its apps do not build until it is unsuspended.",
+        "operationId": "list_github_connections",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "attributes": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "apps": {
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "id": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "nullable": true,
+                                      "type": "string"
+                                    },
+                                    "subdomain": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name",
+                                    "subdomain"
+                                  ],
+                                  "type": "object"
+                                },
+                                "type": "array"
+                              },
+                              "state": {
+                                "enum": [
+                                  "active",
+                                  "suspended"
+                                ],
+                                "type": "string"
+                              },
+                              "username": {
+                                "description": "The GitHub account",
+                                "nullable": true,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "username",
+                              "state",
+                              "apps"
+                            ],
+                            "type": "object"
+                          },
+                          "id": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "links": {
+                            "type": "object"
+                          },
+                          "meta": {
+                            "type": "object"
+                          },
+                          "relationships": {
+                            "type": "object"
+                          },
+                          "type": {
+                            "enum": [
+                              "github_connection"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "id",
+                          "attributes"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "jsonapi": {
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Your GitHub connections"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "github"
+        ]
+      }
+    },
+    "/api/v1/github/connections/{id}": {
+      "delete": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "Needs the read and apps:write scopes. Disconnects GitHub: Lilla Molnet is uninstalled from the GitHub account, and the connection is removed. The apps that built from it keep their repository but do not build until it is chosen again (PATCH /api/v1/apps/{id} with repo), and meta.apps lists them. meta.uninstalled_on_github is false when GitHub did not answer: the connection is removed anyway, and the app can be uninstalled under Settings, Applications on GitHub. A connection that is not yours, or is already removed, is 404.",
+        "operationId": "delete_github_connection",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "jsonapi": {
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "meta": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "apps": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "name": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "subdomain": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "subdomain"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "uninstalled_on_github": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "uninstalled_on_github",
+                        "apps"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "meta"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The connection is removed"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "github"
+        ]
+      }
+    },
     "/api/v1/github/installations": {
       "post": {
         "callbacks": {},

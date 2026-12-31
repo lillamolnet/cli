@@ -34,13 +34,14 @@ Output:
 
 Scopes:
   read           apps, status, check, builds, build-logs, deploys, domains,
-                 ports, databases, buckets, env (names only)
+                 ports, databases, buckets, github, env (names only)
   deploy         deploy, rollback, builds retry, stop and start, together
                  with read
   logs:read      logs. Also read, unless <app> is the app's id
   env:write      env set and env unset, together with read
-  apps:write     apps create, apps set, apps delete, github connect, and
-                 adding and removing domains and ports, together with read
+  apps:write     apps create, apps set, apps delete, github connect and
+                 disconnect, and adding and removing domains and ports,
+                 together with read
   storage:write  changes to buckets, together with read. buckets connect,
                  disconnect and rotate-key also need env:write
   databases:write  changes to databases, together with read. databases

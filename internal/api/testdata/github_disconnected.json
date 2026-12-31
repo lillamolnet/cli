@@ -1,0 +1,15 @@
+{
+  "jsonapi": {
+    "version": "1.0"
+  },
+  "meta": {
+    "apps": [
+      {
+        "id": "1c6a0b6e-8a43-4d0e-9f0e-2a4f5b7c8d90",
+        "name": "Bakery",
+        "subdomain": "bakery"
+      }
+    ],
+    "uninstalled_on_github": false
+  }
+}
