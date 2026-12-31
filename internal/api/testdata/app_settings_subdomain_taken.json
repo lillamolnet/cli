@@ -1,0 +1,14 @@
+{
+  "errors": [
+    {
+      "code": "invalid_attribute",
+      "id": "e4cb8515-65b6-40e8-b220-4d5c75287f5a",
+      "meta": {},
+      "status": "400",
+      "title": "InvalidAttribute",
+      "source": { "pointer": "/data/attributes/subdomain" },
+      "detail": "has already been taken"
+    }
+  ],
+  "jsonapi": { "version": "1.0" }
+}

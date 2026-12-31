@@ -11,6 +11,15 @@ import (
 
 func TestAppSettingsFixtureFollowsSpec(t *testing.T) {
 	assertFollowsSpecFor(t, "PATCH", "/api/v1/apps/{id}", 200, readFixture(t, "app_settings_updated.json"))
+	assertFollowsSpecFor(t, "PATCH", "/api/v1/apps/{id}", 200, readFixture(t, "app_settings_renamed.json"))
+}
+
+// control_plane 106: the field of a 400 comes from source.pointer.
+func TestSettingsErrorHasTheField(t *testing.T) {
+	err := decodeError(400, readFixture(t, "app_settings_subdomain_taken.json")).(*Error)
+	if err.Field != "subdomain" || err.Detail != "has already been taken" {
+		t.Errorf("error %+v", err)
+	}
 }
 
 // Only the fields that are set are sent.

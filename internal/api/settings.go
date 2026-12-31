@@ -17,6 +17,13 @@ type SettingsChange struct {
 	HealthCheckPort   *int
 	AutoDeployEnabled *bool
 	AutoDeployBranch  *string
+	// Subdomain is routed from the next deploy (control_plane 106).
+	Subdomain *string
+	// Repo is owner/name, among the repositories the account's GitHub
+	// connections reach. IntegrationID chooses the connection when more than
+	// one reaches it.
+	Repo          *string
+	IntegrationID *string
 }
 
 // Empty is whether the change changes nothing.
@@ -47,6 +54,9 @@ func (s SettingsChange) attributes() map[string]any {
 	set("health_check_port", derefAny(s.HealthCheckPort), s.HealthCheckPort != nil)
 	set("auto_deploy_enabled", derefAny(s.AutoDeployEnabled), s.AutoDeployEnabled != nil)
 	set("auto_deploy_branch", derefAny(s.AutoDeployBranch), s.AutoDeployBranch != nil)
+	set("subdomain", derefAny(s.Subdomain), s.Subdomain != nil)
+	set("repo", derefAny(s.Repo), s.Repo != nil)
+	set("integration_id", derefAny(s.IntegrationID), s.IntegrationID != nil)
 	return a
 }
 

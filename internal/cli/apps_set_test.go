@@ -118,3 +118,62 @@ func TestAppsSetAutoDeployBranchAndYes(t *testing.T) {
 		t.Errorf("sent %v", sent())
 	}
 }
+
+// control_plane 106: the subdomain asks first, and needs --yes without a
+// terminal.
+func TestAppsSetSubdomain(t *testing.T) {
+	url, sent := settingsServer(t, 200, "app_settings_renamed.json")
+
+	code, _, stderr := runWithAPI(t, url, "apps", "set", "bakery", "--subdomain", "journal")
+	if code != exitUsage || !strings.Contains(stderr, "--yes") || len(sent()) != 0 {
+		t.Fatalf("without --yes: exit code = %d, stderr %q, sent %v", code, stderr, sent())
+	}
+
+	code, stdout, stderr := runWithAPI(t, url, "apps", "set", "bakery", "--subdomain", "Journal", "--yes")
+	if code != exitOK {
+		t.Fatalf("exit code = %d, stderr %q", code, stderr)
+	}
+	if got := sent()[0]; got != `{"subdomain":"journal"}` {
+		t.Errorf("sent %s", got)
+	}
+	for _, want := range []string{"https://journal.lillamolnet.se from the next deploy", "answers at https://bakery.lillamolnet.se", "lillamolnet deploy journal --wait"} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("stdout %q does not say %q", stdout, want)
+		}
+	}
+}
+
+func TestAppsSetSubdomainTaken(t *testing.T) {
+	url, _ := settingsServer(t, 400, "app_settings_subdomain_taken.json")
+
+	code, _, stderr := runWithAPI(t, url, "apps", "set", "bakery", "--subdomain", "taken", "--yes")
+	if code != exitUsage || !strings.Contains(stderr, "--subdomain has already been taken") {
+		t.Errorf("exit code = %d, stderr %q", code, stderr)
+	}
+}
+
+func TestAppsSetRepo(t *testing.T) {
+	url, sent := settingsServer(t, 200, "app_settings_updated.json")
+
+	code, stdout, stderr := runWithAPI(t, url, "apps", "set", "bakery", "--repo", "example/Bakery", "--integration", "i1")
+	if code != exitOK || !strings.Contains(stdout, "The next deploy builds from https://github.com/example/Bakery.git") {
+		t.Fatalf("exit code = %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+	if got := sent()[0]; got != `{"integration_id":"i1","repo":"example/Bakery"}` {
+		t.Errorf("sent %s", got)
+	}
+
+	for _, args := range [][]string{
+		{"apps", "set", "bakery", "--repo", "bakery"},
+		{"apps", "set", "bakery", "--repo", "a/b/c"},
+		{"apps", "set", "bakery", "--integration", "i1"},
+		{"apps", "set", "bakery", "--subdomain", " "},
+	} {
+		if code, _, stderr := runWithAPI(t, url, args...); code != exitUsage {
+			t.Errorf("%v: exit code = %d, stderr %q", args, code, stderr)
+		}
+	}
+	if len(sent()) != 1 {
+		t.Errorf("sent %v", sent())
+	}
+}

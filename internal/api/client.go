@@ -55,6 +55,9 @@ type Error struct {
 	// Meta is the error's meta object, such as the running build's id when a
 	// deploy is refused with already_building.
 	Meta map[string]any
+	// Field is the attribute the error is about, from source.pointer, such as
+	// subdomain for /data/attributes/subdomain.
+	Field string
 }
 
 func (e *Error) Error() string {
@@ -94,6 +97,9 @@ type errorDocument struct {
 		Code   string         `json:"code"`
 		Detail string         `json:"detail"`
 		Meta   map[string]any `json:"meta"`
+		Source struct {
+			Pointer string `json:"pointer"`
+		} `json:"source"`
 	} `json:"errors"`
 }
 
@@ -202,6 +208,7 @@ func decodeError(status int, body []byte) error {
 		apiErr.Code = doc.Errors[0].Code
 		apiErr.Detail = doc.Errors[0].Detail
 		apiErr.Meta = doc.Errors[0].Meta
+		apiErr.Field = strings.TrimPrefix(doc.Errors[0].Source.Pointer, "/data/attributes/")
 	}
 	return apiErr
 }

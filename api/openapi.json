@@ -2351,7 +2351,7 @@
       "patch": {
         "callbacks": {},
         "deprecated": false,
-        "description": "Change an app's settings: name, description, container port, health check and auto deploy. Needs the read and apps:write scopes. Takes effect at the next deploy.",
+        "description": "Change an app's settings: name, description, subdomain, repository, container port, health check and auto deploy. Needs the read and apps:write scopes. Takes effect at the next deploy. The repository is given as owner/name in repo, and integration_id chooses the GitHub connection when more than one reaches it. A new subdomain is routed from the next deploy, and the old one is held for the app until then. After that, it is held for 30 days for other accounts.",
         "parameters": [
           {
             "in": "path",
@@ -2440,7 +2440,20 @@
                             "nullable": true,
                             "type": "string"
                           },
+                          "integration_id": {
+                            "format": "uuid",
+                            "nullable": true,
+                            "type": "string"
+                          },
                           "name": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "repo": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "subdomain": {
                             "nullable": true,
                             "type": "string"
                           }
@@ -2520,6 +2533,128 @@
               }
             },
             "description": "Success"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "app"
+        ]
+      }
+    },
+    "/api/v1/apps/{id}/branch": {
+      "get": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "Needs the read scope. Whether the latest commit on the app's branch is the one that runs, read from GitHub when you ask. The branch is the one a deploy without a branch builds: the auto deploy branch when auto deploy is on, else the repository's default branch. Auto deploy only deploys new pushes, so a commit that was on the branch before auto deploy was turned on, or that came while it was off, is behind until someone deploys. Nothing is deployed by asking. unknown when GitHub does not answer.",
+        "operationId": "get_app_branch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "attributes": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "auto_deploy": {
+                              "description": "Whether new pushes to the branch deploy",
+                              "type": "boolean"
+                            },
+                            "branch": {
+                              "description": "The branch that is compared",
+                              "nullable": true,
+                              "type": "string"
+                            },
+                            "building_commit": {
+                              "description": "The commit being built, or null. null also while a manual build clones",
+                              "nullable": true,
+                              "type": "string"
+                            },
+                            "deployed_commit": {
+                              "description": "The commit that runs, or null",
+                              "nullable": true,
+                              "type": "string"
+                            },
+                            "latest_commit": {
+                              "description": "The latest commit on the branch, or null",
+                              "nullable": true,
+                              "type": "string"
+                            },
+                            "state": {
+                              "description": "up_to_date (the latest commit runs), building (a build of the branch is queued or running), behind (the branch has a commit that does not run: deploy it), not_deployed (never deployed), no_branch (the branch does not exist, as in an empty repository) or unknown",
+                              "enum": [
+                                "up_to_date",
+                                "building",
+                                "behind",
+                                "not_deployed",
+                                "no_branch",
+                                "unknown"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "state",
+                            "branch",
+                            "latest_commit",
+                            "deployed_commit",
+                            "building_commit",
+                            "auto_deploy"
+                          ],
+                          "type": "object"
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "type": {
+                          "enum": [
+                            "app_branch"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "id",
+                        "attributes"
+                      ],
+                      "type": "object"
+                    },
+                    "jsonapi": {
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The branch against what runs"
           },
           "default": {
             "$ref": "#/components/responses/errors"
